@@ -1,0 +1,21 @@
+# sound libraries and models: every user downloads their own, most must not be redistributed
+/libs/
+
+# renders and intermediate files
+/out/
+/stems/
+/midi/
+/voice/
+/cache/
+*.wav
+*.flac
+*.mp3
+*.nam
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
