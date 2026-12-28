@@ -4,9 +4,11 @@ of notes) and returns stereo audio of the length of the song."""
 import numpy as np
 
 from . import engines as E
+from . import engines_bigband as BB
 from . import mix as X
 from . import synth as Y
 from .engines import SR
+from .engines_solo import ViolinEngine
 
 # cabinet responses for the left and right rhythm guitar: (SM57 or MD421, second microphone)
 CABS_WARM = (["003b-SM57-V30-4x12.wav", "014b-MD421-V30-4x12.wav"], ["005b-SM57-V30-4x12.wav", "015b-MD421-V30-4x12.wav"])
@@ -126,3 +128,42 @@ def piano(song, track, reverb=0.35):
     x = X.pb([X.HighpassFilter(90), X.HighShelfFilter(5000, -2.5),
               X.Compressor(threshold_db=-20, ratio=3, attack_ms=5, release_ms=120)], x)
     return x + reverb * X.reverb(x, room=0.88, damp=0.45, predelay_ms=20)
+
+
+def _solo(song, track, player, pan, reverb, chain, room=0.88):
+    x = X.pb(chain, song.play(player, track, pan))
+    return x + reverb * X.reverb(x, room=room, damp=0.5, predelay_ms=20)
+
+
+def solo_violin(song, track, seed=5, pan=0.0, reverb=0.35, firm=None, phrases=None, joint=0.11):
+    """Solo violin with a light vibrato; soft phrases with joined notes in slow lines, a firm bow in fast passages, art='pizz'
+    plucks. firm: how hard the bow starts, 0 to 1, None = from the notes, or [(section or beat, firm)]. phrases: where a new
+    phrase starts although the notes touch, [section or beat] or {section or beat: firm or (attack in s, dB, swell in s)}.
+    joint: length of the change between two notes."""
+    def beat(p):
+        return song.start(p) if isinstance(p, str) else p
+
+    if isinstance(firm, (list, tuple)):
+        firm = [(beat(p), v) for p, v in firm]
+    phrases = {beat(p): v for p, v in (phrases.items() if isinstance(phrases, dict) else ((p, None) for p in phrases or ()))}
+    return _solo(song, track, ViolinEngine(seed, firm=firm, phrases=phrases, joint=joint), pan, reverb,
+                 [X.HighpassFilter(180), X.PeakFilter(2800, -2.5, 0.9), X.HighShelfFilter(7000, -3)])
+
+
+def trumpet(song, track, vibrato=True, seed=6, pan=0.0, reverb=0.3):
+    """Trumpet for a melody line; vibrato=False uses the recordings without vibrato."""
+    return _solo(song, track, BB.iowa("trumpet", 2 if vibrato else 1, seed=seed), pan, reverb,
+                 [X.HighpassFilter(150), X.PeakFilter(3200, -2.5, 1.0)])
+
+
+def saxophone(song, track, vibrato=True, seed=6, pan=0.0, reverb=0.3):
+    """Alto saxophone for a melody line; vibrato=False uses the recordings without vibrato."""
+    return _solo(song, track, BB.iowa("altosax", 2 if vibrato else 1, seed=seed), pan, reverb,
+                 [X.HighpassFilter(130), X.PeakFilter(500, 1.5, 0.8), X.PeakFilter(2800, -2.0, 1.0)])
+
+
+def upright_bass(song, track, seed=7, reverb=0.08):
+    """Plucked double bass with light compression, in the middle."""
+    return _solo(song, track, BB.iowa("bass_pizz", seed=seed), 0.0, reverb,
+                 [X.HighpassFilter(38), X.PeakFilter(95, 2.0, 0.8), X.PeakFilter(900, 2.5, 0.9), X.LowpassFilter(5000),
+                  X.Compressor(threshold_db=-24, ratio=3, attack_ms=12, release_ms=140)], room=0.6)

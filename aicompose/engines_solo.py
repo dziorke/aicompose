@@ -30,31 +30,18 @@ def looped(x, n_need, loop_start=0.45, xfade=0.2):
     return cur[:n_need]
 
 
-_ONSET = {}
-
-
-def attack_onset(path, x):
-    """Time (s) after which the bow speaks: the envelope reaches -6 dB of the attack peak (first 0.6 s)."""
-    if path not in _ONSET:
-        h = int(0.005 * SR)
-        n = min(len(x), int(0.6 * SR)) // h
-        e = np.sqrt(np.mean(x[: n * h].reshape(n, h) ** 2, 1))
-        _ONSET[path] = float(np.argmax(e > 0.5 * e.max()) * h / SR) if n else 0.0
-    return _ONSET[path]
-
-
 class ViolinEngine:
-    """Dynamic layers pp/mf/ff are crossfaded by velocity. Notes that touch are played legato; mods: detache,
-    vib, swell, dim, gliss_from (MIDI pitch), rel. art='pizz' plays pizzicato."""
+    """Solo violin. The recordings are corrected (see player.py) and get a light vibrato. Notes that touch are joined; mods:
+    detache, vib (0 = none, 1 = normal), v2 (velocity at the end), mid, swell, dim, gliss_from (MIDI pitch), rel.
+    art='pizz' plays pizzicato. options for bowed notes: firm, phrases, joint (see bow.BowPlayer) and those of player.Player."""
     ROOT = os.path.join(LIBS, "iowa_violin", "notes")
     DYN = ["pp", "mf", "ff"]
-    DYN_VEL = {"pp": 45, "mf": 85, "ff": 120}
 
-    def __init__(self, seed=51):
-        self.rng = random.Random(seed)
+    def __init__(self, seed=5, **options):
+        self.seed, self.options = seed, options
         self.pool = {("arco", d): {} for d in self.DYN}
         self.pool.update({("pizz", d): {} for d in self.DYN})
-        for f in glob.glob(os.path.join(self.ROOT, "*.wav")):
+        for f in sorted(glob.glob(os.path.join(self.ROOT, "*.wav"))):
             m = re.match(r"(\d+)_(pp|mf|ff)_([GDAE])_(arco|pizz)\.wav", os.path.basename(f))
             if m:
                 midi, dyn, st, art = int(m.group(1)), m.group(2), m.group(3), m.group(4)
@@ -62,85 +49,33 @@ class ViolinEngine:
         if not any(self.pool.values()):
             raise missing(self.ROOT, "If the Iowa recordings are there already, cut them into notes: "
                                      "python -m aicompose.prep_violin")
-        self.prev_string = None
+        self.players = {}
 
-    def pick(self, art, dyn, pitch):
-        d = self.pool[(art, dyn)]
-        root = min(d, key=lambda k: (abs(k - pitch), k > pitch))
-        opts = d[root]
-        same = [o for o in opts if o[0] == self.prev_string]
-        st, f = (same or opts)[0] if same else self.rng.choice(opts)
-        return root, st, f
+    def player(self, art):
+        """The sampler for arco or pizz; made when it is needed."""
+        if art not in self.players:
+            from .bow import BowPlayer
+            from .player import Player
+            items = [(midi, self.DYN.index(d) + 1, f) for (a, d), notes in self.pool.items() if a == art
+                     for midi, files in notes.items() for _, f in files]
+            if not items:
+                raise missing(self.ROOT, f"There are no {art} recordings of the violin.")
+            if art == "pizz":
+                k = dict(cuts=(60, 100), attack=.001, release=.12, sustain=False, attack_pre=0, level=-20)
+            else:
+                k = dict(cuts=(52, 100), attack=.03, release=.22, mono=True, vib=17, vib_rate=5.7, dyn=.24, bright=(4500, 12000),
+                         jitter=.004, attack_pre=.03)
+                k.update(self.options)
+            self.players[art] = (Player if art == "pizz" else BowPlayer)(items, seed=self.seed, **k)
+        return self.players[art]
 
     def render(self, notes, tempo, total_s, gain=1.0):
-        buf = Buffer(total_s)
-        notes = sorted(notes, key=lambda x: x.t)
-        for i, nt in enumerate(notes):
-            prev = notes[i - 1] if i > 0 else None
-            nxt = notes[i + 1] if i + 1 < len(notes) else None
-            art = "pizz" if nt.art == "pizz" else "arco"
-            t0 = tempo.sec(nt.t)
-            t1 = tempo.sec(nt.t + nt.dur)
-            legato_in = (art == "arco" and prev is not None and prev.art != "pizz" and
-                         abs(tempo.sec(prev.t + prev.dur) - t0) < 0.03 and not nt.mods.get("detache"))
-            legato_out = (art == "arco" and nxt is not None and nxt.art != "pizz" and
-                          abs(t1 - tempo.sec(nxt.t)) < 0.03 and not nxt.mods.get("detache"))
-            rel = 0.07 if legato_out else (0.12 if art == "pizz" else nt.mods.get("rel", 0.28))
-            dur = max(0.05, t1 - t0)
-            n_out = int((dur + rel) * SR)
-            # crossfade of the two nearest dynamic layers
-            v = nt.vel
-            layers = []
-            for a, b in (("pp", "mf"), ("mf", "ff")):
-                va, vb = self.DYN_VEL[a], self.DYN_VEL[b]
-                if va <= v <= vb:
-                    w = (v - va) / (vb - va)
-                    layers = [(a, 1 - w), (b, w)]
-            if not layers:
-                layers = [("pp", 1.0)] if v < self.DYN_VEL["pp"] else [("ff", 1.0)]
-            y = np.zeros(n_out, np.float32)
-            st_used = None
-            for dyn, w in layers:
-                if w < 0.03:
-                    continue
-                root, st, f = self.pick(art, dyn, nt.pitch)
-                st_used = st
-                x = load(f)
-                # compensate the bow attack (the Iowa samples speak about 90 ms after the recording starts)
-                on = attack_onset(f, x)
-                start = int((on + 0.10) * SR) if legato_in else int(max(0.0, on - 0.035) * SR)
-                ratio0 = 2 ** ((nt.pitch - root) / 12)
-                need = start + int(n_out * ratio0 * 1.15) + SR
-                x = looped(x, need) if art == "arco" else x
-                tt = np.arange(n_out) / SR
-                cents = np.full(n_out, (nt.pitch - root) * 100.0)
-                if legato_in and abs(prev.pitch - nt.pitch) >= 3:
-                    gl = 0.06
-                    ph = np.clip(tt / gl, 0, 1)
-                    cents += (prev.pitch - nt.pitch) * 100.0 * 0.5 * (1 - ph) ** 2
-                if nt.mods.get("gliss_from") is not None:
-                    gl = min(0.35, 0.5 * dur)
-                    ph = np.clip(tt / gl, 0, 1)
-                    cents += (nt.mods["gliss_from"] - nt.pitch) * 100.0 * (1 - ph)
-                if nt.mods.get("vib"):  # extra, wider vibrato for climaxes
-                    ramp = np.clip((tt - 0.25) / 0.3, 0, 1)
-                    cents += ramp * 18 * nt.mods["vib"] * np.sin(2 * np.pi * 6.0 * tt)
-                rate = np.power(2.0, cents / 1200.0)
-                seg = read_varispeed(x, start, n_out, rate if not np.allclose(rate, rate[0]) else float(rate[0]))
-                y += w * seg
-            self.prev_string = st_used
-            # phrase envelope: crescendo / diminuendo
-            env = np.ones(n_out, np.float32)
-            if nt.mods.get("swell"):
-                k = int(dur * SR)
-                env[:k] = np.linspace(0.35, 1.0, k) ** 1.5
-            if nt.mods.get("dim"):
-                k = int(dur * SR)
-                env[:k] = np.linspace(1.0, 0.3, k)
-            y *= env
-            y = env_fade(y, 0.035 if legato_in else 0.004, rel)
-            buf.add(t0, y, 0, gain)
-        return buf.x[0]
+        out = Buffer(total_s).x[0]
+        for art in ("arco", "pizz"):
+            part = [x for x in notes if (x.art == "pizz") == (art == "pizz")]
+            if part:
+                out = out + self.player(art).render(part, tempo, total_s, gain)
+        return out
 
 
 class ClassicalGuitarEngine:

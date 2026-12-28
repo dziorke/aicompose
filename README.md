@@ -247,7 +247,13 @@ guitars = I.rhythm_guitars(song, "gtr_left", "gtr_right")
 ```
 
 Available: `drum_kit`, `layered_snare`, `cymbals`, `rhythm_guitars`, `lead_guitar`, `clean_guitar`, `bass_guitar`,
-`string_section`, `brass_section`, `piano`.
+`string_section`, `brass_section`, `piano`, `solo_violin`, `trumpet`, `saxophone`, `upright_bass`.
+
+The recordings of the orchestra, the piano and the solo instruments have faults: single notes out of tune, too loud, late or with a
+hole. The engine measures your files at the first use and corrects this while it plays.
+
+The solo violin plays slow lines softly: phrases swell and notes are joined. `phrases` and `firm` change this, for the whole song or
+per section: [the bow of the solo violin](docs/writing-a-song.md#samplers).
 
 `song.play` renders everything else: a sampler object, or a synthesizer function called for every note with its index,
 the note and its length in seconds:
@@ -335,7 +341,9 @@ at the seam, compared with the other bar lines. Rules for writing loops and laye
 
 ### In Godot
 
-I checked this against the documentation of Godot 4.8 in December 2026. I have not run it in a finished game.
+I checked this against the documentation of Godot 4.8 in December 2026. I ran the script for layers below in Godot 4.7.2 with three
+synthesizer layers and measured what it played: they start together, stay together to the sample, also after the loop point, and
+fade in and out. I have not used it in a finished game.
 
 **One loop.** Copy the OGG file into your project, select it, switch on **Loop** in the Import dock and click **Reimport**. Play
 it with an `AudioStreamPlayer`. If you use the WAV, leave **Loop Mode** at "Detect from WAV", which reads the loop points of the file.
@@ -364,7 +372,8 @@ func fade_layer(i: int, volume_db: float, seconds: float = 2.0) -> void:
 	create_tween().tween_method(set_volume, music.get_sync_stream_volume(i), volume_db, seconds)
 ```
 
-`fade_layer(2, 0.0)` brings in the fight, `fade_layer(2, -60.0)` takes it out again. Stay at 0 dB or below, then nothing clips.
+`fade_layer(2, 0.0)` brings in the fight, `fade_layer(2, -60.0)` takes it out again. The fade moves evenly in
+decibels, so a layer that comes in is heard mostly in the second half of the time. Stay at 0 dB or below, then nothing clips.
 
 **Several pieces**, for example menu and fight: `AudioStreamInteractive` changes from one to the other on the next beat or bar. For
 that it needs **BPM**, **Beat Count** and **Bar Beats** in the import settings; the agent and `analyze` tell you the first two.

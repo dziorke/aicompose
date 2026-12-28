@@ -5,7 +5,7 @@
     python -m aicompose.doctor --play     also plays one note on every instrument that should work
     python -m aicompose.doctor --json     the same as JSON
 
-Nothing is changed or downloaded. An instrument counts as ready if every file group it needs is found; --play proves
+Nothing is downloaded. --play measures the recordings of some instruments once and keeps the result in cache/. An instrument counts as ready if every file group it needs is found; --play proves
 it by rendering a note.
 """
 import argparse
@@ -112,12 +112,12 @@ def _instruments():
         "timpani": ("engines.Timpani", ["timpani"], sampler(E.Timpani), 45),
         "hand percussion": ("synth_world.Perc", ["hand_percussion"], sound(lambda: synth_world.Perc().hit(62, 100)), 62),
         "metal percussion": ("synth_industrial.metal", ["metal_percussion"], sound(lambda: synth_industrial.metal("anvil")), 60),
-        "solo violin": ("engines_solo.ViolinEngine", ["violin"], sampler(Z.ViolinEngine), 69),
+        "solo_violin": ("instruments.solo_violin", ["violin"], I.solo_violin, 69),
         "classical guitar": ("engines_solo.ClassicalGuitarEngine", ["classical_guitar"],
                              sampler(Z.ClassicalGuitarEngine), 52),
-        "trumpet": ('engines_bigband.iowa("trumpet")', ["bigband"], sampler(lambda: B.iowa("trumpet")), 67),
-        "alto saxophone": ('engines_bigband.iowa("altosax")', ["bigband"], sampler(lambda: B.iowa("altosax")), 62),
-        "double bass": ('engines_bigband.iowa("bass_pizz")', ["bigband"], sampler(lambda: B.iowa("bass_pizz")), 36),
+        "trumpet": ("instruments.trumpet", ["bigband"], I.trumpet, 67),
+        "saxophone": ("instruments.saxophone", ["bigband"], I.saxophone, 62),
+        "upright_bass": ("instruments.upright_bass", ["bigband"], I.upright_bass, 36),
         "short saxophone": ("engines_bigband.PhilSax", ["saxophone"], sampler(B.PhilSax), 62),
         "church organ": ("engines_keys.organ_aeolus", ["church_organ"], sampler(K.organ_aeolus), 60),
         "tubular bells": ("engines_keys.tubular_bells", ["bells"], sampler(K.tubular_bells), 67),

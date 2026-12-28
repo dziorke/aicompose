@@ -91,8 +91,8 @@ song.set_reference(k, "drop")                               # 3. levels, relativ
 song.finish({"kick": k, "bass": song.at(b, -5, "drop"), "lead": song.at(l, -6, "drop")}, lead=["lead"])
 ```
 
-With libraries, `I.drum_kit(song, "drums")`, `I.rhythm_guitars(song, "gtr_left", "gtr_right")`, `I.piano(song, "piano")` and
-others return finished stems. This is only a frame: a song needs an arrangement that develops, transitions and variation.
+With libraries, `I.drum_kit(song, "drums")`, `I.rhythm_guitars(song, "gtr_left", "gtr_right")`, `I.piano(song, "piano")`,
+`I.solo_violin`, `I.trumpet`, `I.saxophone`, `I.upright_bass` and others return finished stems. This is only a frame: a song needs an arrangement that develops, transitions and variation.
 
 ## Music for games
 
@@ -148,6 +148,11 @@ If the calm and the fight music should change into each other while they play, u
 - **Sections glued together.** Prepare each change: a drum fill, a riser, a bar of quiet, a tempo change over two bars.
 - **Notes outside the range of a sampler**, and drum pitches the kit does not have (the log warns). The ranges are in the
   reference.
+- **Solo lines that never breathe.** Violin, trumpet and saxophone slur notes that touch. Leave gaps between phrases, and shape long
+  notes with `mods={"v2": 60}`, the velocity at their end.
+- **A violin with a hard start on every note** sounds artificial. `I.solo_violin` plays slow lines softly by itself, but a long line
+  without gaps is one phrase: mark the others with `phrases=[beats or sections]`. Too hard or too soft: `firm`, 0 to 1, also per
+  section ([the bow](docs/writing-a-song.md#samplers)).
 - **Doubled rhythm guitar as one track.** It needs two tracks with the same riff.
 - **`X.put` with your own times.** Use `song.put(buffer, beat, sound)`, otherwise previews contain sounds from other places.
 - **A preview taken for the final mix.** The balance between the stems is close to the full song; the overall loudness and

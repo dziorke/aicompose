@@ -8,15 +8,16 @@ import re
 
 import numpy as np
 
-from .engines import LIBS, SR, Buffer, MultiSampler, env_fade, load, read_varispeed
+from .engines import LIBS, SR, Buffer, MultiSampler, corrected, env_fade, load, read_varispeed
 from .paths import missing
 
 NOTE = {"C": 0, "Cs": 1, "D": 2, "Ds": 3, "E": 4, "F": 5, "Fs": 6, "G": 7, "Gs": 8, "A": 9, "As": 10, "B": 11}
 
 
-def iowa(inst, layer=None, attack=0.01, release=0.12, gain=1.0):
-    """Iowa sampler. inst: trumpet (E3-Eb6), altosax (Db3-Ab5), bass_pizz (C1-G4). layer: 1 = without vibrato,
-    2 = with vibrato, None = picked by velocity.
+def iowa(inst, layer=None, **options):
+    """Iowa sampler. inst: trumpet (E3-Eb6), altosax (Db3-Ab5), bass_pizz (C1-D4). layer: 1 = without vibrato,
+    2 = with vibrato, None = picked by velocity. options: those of player.Player. All recordings are loud; a low-pass
+    filter that follows the velocity (bright) makes quiet notes of the wind instruments darker.
     Files <midi>_<layer>_<tag>.wav come from prep_bigband.py. Their names are the sounding pitch, so the octave
     detection of MultiSampler is undone here (it fails on low pizzicato)."""
     folder = os.path.join(LIBS, "iowa_bigband", inst + "_wav")
@@ -24,15 +25,15 @@ def iowa(inst, layer=None, attack=0.01, release=0.12, gain=1.0):
         raise missing(folder, "If the Iowa recordings are there already, prepare them: "
                               "python -m aicompose.prep_bigband")
     ms = MultiSampler(os.path.join("iowa_bigband", inst + "_wav"), r"^(?P<midi>\d+)_(?P<layer>\d)_",
-                      attack=attack, release=release, gain=gain, max_shift=3,
                       note_fn=lambda m: (int(m.group("midi")), int(m.group("layer"))))
     for s in ms.samples:
         s[0] -= ms.offset
-    ms.offset = 0
     if layer is not None:
         ms.samples = [s for s in ms.samples if s[1] == layer] or ms.samples
-        ms.layers = sorted({s[1] for s in ms.samples})
-    return ms
+    if inst == "bass_pizz":
+        return corrected(ms, dict(attack=.001, release=.09, sustain=False, dyn=.16, seed=7, attack_pre=0), options)
+    return corrected(ms, dict(cuts=(64,), attack=.004, release=.07, mono=True, dyn=.2, slur=.02, seed=6,
+                              bright=(2600, 8500) if inst == "altosax" else (2700, 9500)), options)
 
 
 class PhilSax:

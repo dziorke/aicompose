@@ -25,6 +25,10 @@ They play the notes of a track and return finished stereo audio with their usual
 | `string_section(song, track, reverb=0.35)` |  | from the track | stereo, as long as the song | Violins from G3 upwards, violas from C3, cellos below |
 | `brass_section(song, track, reverb=0.3)` |  | from the track | stereo, as long as the song | Horns from F3 upwards, trombones below; art='stac' plays short notes |
 | `piano(song, track, reverb=0.35)` |  | from the track | stereo, as long as the song | Upright piano with light compression and reverb |
+| `solo_violin(song, track, seed=5, pan=0.0, reverb=0.35, firm=None, phrases=None, joint=0.11)` | pan: -1 left to 1 right; firm: 0 to 1; phrases: beats or section names; joint: seconds | from the track | stereo, as long as the song | Solo violin with a light vibrato; soft phrases with joined notes in slow lines, a firm bow in fast passages, art='pizz' plucks |
+| `trumpet(song, track, vibrato=True, seed=6, pan=0.0, reverb=0.3)` | pan: -1 left to 1 right | from the track | stereo, as long as the song | Trumpet for a melody line; vibrato=False uses the recordings without vibrato |
+| `saxophone(song, track, vibrato=True, seed=6, pan=0.0, reverb=0.3)` | pan: -1 left to 1 right | from the track | stereo, as long as the song | Alto saxophone for a melody line; vibrato=False uses the recordings without vibrato |
+| `upright_bass(song, track, seed=7, reverb=0.08)` |  | from the track | stereo, as long as the song | Plucked double bass with light compression, in the middle |
 
 ## Notes
 

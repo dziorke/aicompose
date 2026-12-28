@@ -8,6 +8,8 @@ AICompose is free software (GPL-3.0-or-later). Everything runs offline at 48 kHz
 |---|---|
 | `score` | notes, tracks, tempo map, melody and riff notation |
 | `engines` | sample reader and the main samplers: guitar, bass, drums, orchestra |
+| `player` | measures recordings and plays them corrected: tuning, start, level, holes, noise |
+| `bow` | soft phrases and joined notes of the solo violin |
 | `engines_solo`, `engines_bigband`, `engines_keys` | violin and classical guitar; trumpet, saxophones, double bass; organs, bells, single samples, vocal chops |
 | `synth`, `synth_chip`, `synth_world`, `synth_dark`, `synth_industrial` | synthesizers |
 | `nam_amp` | neural guitar amplifiers |
@@ -37,8 +39,16 @@ and the time is the exact integral, so long changes do not drift against the gri
 - **Drums.** Every hit was recorded by all microphones at once, so the natural bleed stays intact. The layers are sorted by
   measured loudness; velocity picks one of the nearest five and corrects the rest with gain. A closed hi-hat stops an open one.
   Tom microphones open only around written tom hits.
-- **Violin.** Recordings speak about 90 ms after they start, so the engine measures the attack and starts earlier. Three
-  dynamic layers are crossfaded, long notes are looped with crossfades, and notes that touch are joined to a legato line.
+- **Corrected recordings** (violin, strings, brass, trumpet, saxophone, plucked bass, piano). `player` measures every file of your
+  library once: tuning, the moment when the note speaks, the level of its sounding part, holes, and noise below the note. In the
+  libraries I used, single bass notes were more than half a semitone off, horn notes of one layer differed by more than 14 dB, and
+  string notes spoke up to 0.5 s late. While playing, pitch and level are corrected and late notes start earlier. Recordings that
+  are 60 cents or more off are left out, solo recordings with a hole too. The tuning of plucked and short notes is measured right
+  after the attack from six harmonics together; later mostly the room is left, and its resonances are not in tune with the note.
+- **Solo lines.** Notes that touch are slurred: the new note enters after its attack with a short slide. Long notes are looped with
+  crossfades before their first hole. The violin gets a vibrato that starts after the attack.
+- **Soft bow.** In slow violin lines a phrase starts before the beat, quieter and darker, and swells. Inside it the notes overlap
+  with equal power, enter later in their recording, and the swelling of each recording is evened out. Fast passages do not use this.
 - **Orchestra.** The libraries name octaves differently. The sampler detects the pitch of a few files and corrects all names.
 
 ## Synthesizers

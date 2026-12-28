@@ -489,7 +489,14 @@ class MultiSampler:
         return buf.x
 
 
-def piano_sampler():
+def corrected(sampler, defaults, options):
+    """A Player (see player.py) with the recordings of a MultiSampler."""
+    from .player import Player
+    return Player([tuple(s) for s in sampler.samples], **{**defaults, **options})
+
+
+def piano_sampler(**options):
+    """Upright piano. options: those of player.Player, for example release, dyn, seed."""
     folder = os.path.join("VSCO-2-CE", "Keys", "Upright Piano")
     chart = {}
     if not os.path.isfile(os.path.join(LIBS, folder, "MappingChart.txt")):
@@ -499,8 +506,9 @@ def piano_sampler():
             m = re.match(r"(\d{3})=(\d+)", line.strip())
             if m:
                 chart[int(m.group(1))] = int(m.group(2))
-    return MultiSampler(folder, r"dyn(?P<layer>\d)_rr1_(?P<idx>\d{3})", attack=0.002, release=0.35,
-                        note_fn=lambda m: (chart[int(m.group("idx"))], int(m.group("layer"))))
+    return corrected(MultiSampler(folder, r"dyn(?P<layer>\d)_rr1_(?P<idx>\d{3})",
+                                  note_fn=lambda m: (chart[int(m.group("idx"))], int(m.group("layer")))),
+                     dict(cuts=(58, 92), attack=.001, release=.3, sustain=False, stereo=True, dyn=.22, seed=3, attack_pre=0), options)
 
 
 def organ_sampler():
@@ -508,24 +516,31 @@ def organ_sampler():
                         attack=0.03, release=0.6, note_fn=lambda m: (35 + int(m.group("idx")), 1))
 
 
-def strings_sampler(section):
-    """section: violins, violas, celli, contrabass."""
+def strings_sampler(section, **options):
+    """section: violins, violas, celli, contrabass. options: those of player.Player; for fast notes for example
+    attack=.02, attack_pre=.01, release=.12."""
     spec = {
         "violins": ("Strings/Violin Section/susVib", r"susVib_(?P<note>[A-G]#?\d)_v(?P<layer>\d)"),
         "violas": ("Strings/Viola Section/susvib", r"susvib_(?P<note>[A-G]#?\d)_v(?P<layer>\d)"),
         "celli": ("Strings/Cello Section/susvib", r"susvib_(?P<note>[A-G]#?\d)_v(?P<layer>\d)"),
         "contrabass": ("Strings/Solo Contrabass/SusNV", r"SusNV_(?P<note>[A-G]#?\d)_v(?P<layer>\d)"),
     }[section]
-    return MultiSampler(os.path.join("VSCO-2-CE", *spec[0].split("/")), spec[1], attack=0.14, release=0.45)
+    return corrected(MultiSampler(os.path.join("VSCO-2-CE", *spec[0].split("/")), spec[1]),
+                     dict(cuts=(62,), attack=.09, release=.32, stereo=True, dyn=.24, jitter=.010, seed=4, attack_pre=.06), options)
 
 
-def brass_sampler(which, art):
-    """which: horns, trombones; art: sus, stac."""
+def brass_sampler(which, art, **options):
+    """which: horns, trombones; art: sus, stac. options: those of player.Player."""
     folder = {"horns": "Brass/F Horn", "trombones": "Brass/Tenor Trombone"}[which]
-    sub = {"sus": "sus", "stac": "stac"}[art]
-    return MultiSampler(os.path.join("VSCO-2-CE", *folder.split("/"), sub),
-                        r"_(?P<note>[A-G]#?\d)_v(?P<layer>\d)", attack=0.04 if art == "sus" else 0.003,
-                        release=0.3 if art == "sus" else 0.15)
+    own = {("horns", "sus"): dict(cuts=(55, 80, 118), attack=.02, release=.2), ("horns", "stac"): dict(cuts=(60, 90)),
+           ("trombones", "sus"): dict(cuts=(55, 85), attack=.012, release=.18), ("trombones", "stac"): dict(cuts=(50, 75, 95))}[which, art]
+    defaults = dict(stereo=True, dyn=.18, seed=8 if which == "horns" else 9)
+    if art == "stac":
+        defaults.update(attack=.002, release=.1, sustain=False, level=-20)
+    if which == "horns":
+        defaults["bright"] = (1500, 6000)
+    return corrected(MultiSampler(os.path.join("VSCO-2-CE", *folder.split("/"), art), r"_(?P<note>[A-G]#?\d)_v(?P<layer>\d)"),
+                     {**defaults, **own}, options)
 
 
 class Timpani:

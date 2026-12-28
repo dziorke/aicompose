@@ -27,7 +27,7 @@ UNITS = {
     "m": PITCH, "midi": PITCH, "root": PITCH, "glide_from": PITCH, "notes": "list of MIDI pitches",
     "carrier_midi": "list of MIDI pitches", "pitch": PITCH,
     "dur": S, "rel": S, "t": S, "t0": S, "t1": S, "ramp": S, "rec": S, "hold": S, "release": S, "attack": S, "fade": S,
-    "tail": S, "a": S, "d": S, "r": S,
+    "tail": S, "joint": S, "a": S, "d": S, "r": S,
     "beat": BEATS, "start": BEATS, "step": BEATS,
     "bar": "bar, from 0", "section": "section name", "name": "text", "tracks": "track names",
     "times": TIMES, "hit_times": TIMES, "tom_hits": "dict of lists of seconds",
@@ -39,7 +39,7 @@ UNITS = {
     "n": N, "gate": N, "period": "samples per value", "decay": "1/s", "bpm": "BPM", "phase0": "0 to 1",
     "level_db": DB, "duck_db": DB, "depth_db": DB, "in_gain_db": DB, "cymbals_db": DB, "ceiling_db": DB, "target_lufs": "LUFS",
     "depth": P01, "room": P01, "damp": P01, "width": P01, "dry": P01, "mix": P01, "stut": P01, "drop": P01, "crush": P01,
-    "s": P01, "vel": "1 to 127", "pm_vel": "1 to 127", "pan": "-1 left to 1 right", "p": "-1 left to 1 right",
+    "s": P01, "firm": P01, "phrases": "beats or section names", "vel": "1 to 127", "pm_vel": "1 to 127", "pan": "-1 left to 1 right", "p": "-1 left to 1 right",
     "x": AUDIO, "y": AUDIO, "v": AUDIO, "di": AUDIO, "st": AUDIO, "key": AUDIO, "buf": "stereo buffer",
     "synth_chip.epiano.vel": P01, "mix.cab.mix": "list of shares", "mix.envelope_gain.points": "list of (seconds, dB)",
     "mix.reverb.width": P01, "song.at.x": AUDIO, "song.Song.__init__.key": 'text such as "Em"',
@@ -55,7 +55,7 @@ UNITS = {
 for _k in ("seed seeds voices rng ratio index vowel vowels versions pos order q bits down peak drive crackle duty kind roll sorda "
            "open_ k bands layer reverb cabs chain model ir_names target pct g gain points ir os_factor tilt text track art pattern "
            "chords pedal line pm_kind chord_kind sections tempo title meters source params stems lead duck pre_master master mp3 "
-           "options path song left right mics loop layers ogg").split():
+           "options path song left right mics loop layers ogg vibrato").split():
     UNITS.setdefault(_k, PLAIN)
 
 # what comes back, where it cannot be found out by calling the function without sound libraries

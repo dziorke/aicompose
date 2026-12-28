@@ -45,6 +45,16 @@ laws.
   than a cut. One bar of quiet before a loud section also helps.
 - **Do not repeat a favourite trick in every song.** An effect that comes back too often stops being one.
 
+## Solo violin
+
+- **A hard start on every note makes a violin sound artificial.** I had corrected pitch, level and timing of every recording, and
+  the line still sounded like a keyboard. A player starts the bow once per phrase, not once per note.
+- **Let phrases swell.** I start a phrase 4 to 7 dB below its loudness and reach it after 1 to 1.5 s; in a climax 3 dB and 0.6 s.
+- **Join the notes inside a phrase.** An overlap of 0.11 s around the beat, with equal power, took the typical dip between two notes
+  from 2.6 to 0.5 dB.
+- **Start the swell a little before the beat.** A slow attack that begins on the beat sounds late. About half of it belongs before.
+- **Fast passages are the exception.** They need a clear start on every bow. `solo_violin` therefore softens only slow lines by itself.
+
 ## Mastering
 
 - **Leave dynamics.** Compared by ear, a brighter master, 3 dB quieter and with lighter compression, was the better one. That

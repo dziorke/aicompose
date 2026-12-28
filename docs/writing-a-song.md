@@ -97,9 +97,10 @@ A chord in `grid` is a root (`"E2"`) or `("E2", kind)`. Kinds: `5` root, fifth, 
 |---|---|---|
 | Electric guitar | `sus`, `pm` palm mute, `ho` hammer-on, `po` pull-off, `slide`, `dead` | `bend` and `rbend` (semitones), `vib` (1 = normal), `slide_out`, `long` (long recordings), `pick` (`d` or `u`), `rel` (release in s) |
 | Bass | `sus`, `pm`, `slide` | `vib`, `rel` |
-| Violin | `sus`, `pizz` | `detache`, `vib`, `swell`, `dim`, `gliss_from` (MIDI pitch), `rel` |
+| Violin | `sus`, `pizz` | `detache` (new bow), `vib` (0 none, 1 normal, 1.8 wide), `gliss_from` (MIDI pitch), and those of the next row |
+| Violin, strings, brass, trumpet, saxophone, double bass, piano | `sus` | `v2` (velocity at the end of the note), `mid` (velocity in the middle), `swell`, `dim`, `rel` (release in s); solo instruments also `leg` (True or False: slurred or not) |
 | Classical guitar | `sus`, `harm` | `rel` (longer = let it ring), `offset_s` (delay for strummed chords) |
-| Brass section | `sus`, `stac` | |
+| Brass section | `sus`, `stac` | see above |
 | Timpani | hit, `roll` | |
 
 The ornaments `si` (slide in) and `ph` (pinch harmonic) are accepted and stored in the note, but no sampler plays them yet;
@@ -154,6 +155,10 @@ stretched and sounds wrong the further you go.
 | `string_section` | C2 to D6 (36 to 86) |
 | `brass_section` | A#1 to F5 (34 to 77) |
 | `piano` | A0 to C8 (21 to 108) |
+| `solo_violin` | G3 to E7 (55 to 100) |
+| `trumpet` | E3 to D#6 (52 to 87) |
+| `saxophone` (alto) | C#3 to G#5 (49 to 80) |
+| `upright_bass`, plucked | C1 to D4 (24 to 62) |
 | `drum_kit` | pitches 35 36 37 38 41 42 45 46 47 48 49 51 52 53 55 57 59 |
 | `layered_snare` | **only pitch 38**; every other note of the track is ignored |
 | `cymbals` | **every pitch except 38**; meant for hi-hats and cymbals: 42 46 49 51 52 57 59 |
@@ -174,14 +179,42 @@ So one track with hi-hats and snares can feed both: `I.layered_snare(song, "beat
 | `engines.piano_sampler()` | upright piano | A0 to C8 (21 to 108) |
 | `engines.organ_sampler()` | loud organ | C2 to C7 (36 to 96) |
 | `engines.Timpani()` | timpani, tuned to the nearest drum | roughly A1 to B2 (33 to 47) |
-| `engines_solo.ViolinEngine(seed)` | solo violin, three dynamics | G3 to E7 (55 to 100) |
+| `engines_solo.ViolinEngine(seed, firm, phrases, joint)` | solo violin, three dynamics | G3 to E7 (55 to 100) |
 | `engines_solo.ClassicalGuitarEngine(seed)` | classical guitar | E2 to G#5 (40 to 80) |
 | `engines_bigband.iowa(name, layer)` | `trumpet`; layer 1 without, 2 with vibrato | E3 to D#6 (52 to 87) |
 | | `altosax`; layers as above | C#3 to G#5 (49 to 80) |
-| | `bass_pizz`, plucked double bass | C1 to G4 (24 to 67) |
+| | `bass_pizz`, plucked double bass | C1 to D4 (24 to 62) |
 | `engines_bigband.PhilSax()` | short, sharp saxophone notes | D3 to G6 (50 to 91) |
 | `engines_keys.organ_quiet()`, `organ_aeolus()` | quiet organ stop, church organ | C2 to C7 (36 to 96) |
 | `engines_keys.tubular_bells()` | tubular bells | C4 to A#5 (60 to 82) |
+
+**Corrected recordings.** Violin, strings, brass, trumpet, saxophone, plucked bass and piano correct the faults of their recordings:
+tuning, late starts, uneven levels, holes in long notes, noise below the note. The first time, the engine measures your files (some
+seconds) and keeps the numbers in `cache/samples_measured.json`. Files with a wrong name or a hole are left out. So a velocity means
+the same loudness on every note, about 0.2 dB per step. Solo violin, trumpet and saxophone slur notes that touch; leave a small gap,
+or set `mods={"leg": False}`, for a new bow or tongue stroke.
+
+**The bow of the solo violin.** Slow lines are played softly without any option: a phrase starts a little before the beat and swells,
+its notes are joined. A passage of fast notes (the middle one shorter than 0.25 s) keeps a firm bow. A phrase ends at a gap, so a long
+line without gaps needs `phrases`:
+
+```python
+violin = I.solo_violin(song, "violin",
+                       phrases=["theme", song.beat(8)],         # a new phrase starts here although the notes touch
+                       firm=[("theme", .1), ("climax", .9)])    # each value is valid until the next one
+```
+
+| Option | Meaning |
+|---|---|
+| `firm` | how hard the bow starts: 0 very soft, 1 firm (a clear start on every new bow). One number, or a list of (section or beat, number). `None`, the default: from the notes, quiet lines softest |
+| `phrases` | a list of beats or section names. Or a dict with the touch of each phrase: a number as in `firm`, or `(.26, 7, 1.5)`: attack in seconds, dB below the written loudness at the start, seconds until it is reached |
+| `joint` | seconds in which one note changes into the next, normally 0.11; short notes use less |
+
+`firm=1` plays everything as before these options existed. `ViolinEngine(seed, firm=..., phrases=..., joint=...)` takes the same, with
+beats only.
+
+These samplers take the options of `player.Player`, for example `strings_sampler("violins", attack=.02, attack_pre=.01, release=.12)`
+for fast notes, or `iowa("trumpet", 2, dyn=.24, late=.014)`. The list is in the description of the class in `aicompose/player.py`.
 
 Three functions return sounds instead of samplers; place them with `song.put`: `synth_world.Perc().hit(pitch, velocity)`
 (VSCO congas, tambourine, log drums, claves, bass drum), `synth_industrial.metal(kind, velocity)` (`anvil`, `brake`,
