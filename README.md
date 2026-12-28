@@ -9,7 +9,8 @@ another one that can edit files and run commands) composes the song as a script,
 the result and changes it until you like it. You get a finished recording (WAV and MP3), stems and MIDI, and every note
 stays editable.
 
-It is for people who want their own music and like to give directions, without having to know a music program or Python.
+It is for people who make a game, a video or a podcast, or who simply want their own music, and who like to give directions
+without having to know a music program or Python.
 An example of how it goes:
 
 > **You:** A dark synthwave track, about three minutes. Slow start, big ending.
@@ -25,18 +26,45 @@ An example of how it goes:
 The agent cannot hear. It works with measurements and your ears decide, so expect a few rounds. I made an album this way:
 Claude wrote the code, I listened and directed ([how it was made](#how-it-was-made)).
 
+## What people can use it for
+
+**Game music.** Loops that repeat without a click or a hole, as WAV and OGG. Layers of one piece (calm, tension, fight) that the
+game fades in and out while the music runs. Themes that belong together, because menu, fight and victory share a melody. And if
+the drums turn out too hard a month later, you change the drums and keep the piece.
+
+> Music for my forest level: calm, 90 seconds, must loop. Add a layer with drums that I can fade in when enemies come.
+
+**Videos.** Music with the length of your cut, quieter at the times where someone speaks. For the pictures I made a sister project,
+[paperstage](https://github.com/dziorke/paperstage).
+
+> Background music for a 75-second explainer video. Friendly, light, no drums before 0:20, and a clear ending.
+
+**Podcasts and jingles.** An intro, a short separator and an outro from the same few notes.
+
+> A podcast about old computers: an 8-second intro in 8-bit style, a 2-second separator and a 20-second outro.
+
+**Your own songs.** From a lo-fi beat to metal with an orchestra.
+
+> Dark, driving synthwave that turns into metal at the drop, about 75 seconds, with a melody I can remember.
+
+More on [loops, layers and Godot](#music-for-games) and on [what you may do with the music](#your-music-and-the-rights).
+
+## Contents
+
 - [Start with an agent](#start-with-an-agent)
 - [Compared with prompt-to-audio generators](#compared-with-prompt-to-audio-generators)
 - [What it needs](#what-it-needs) and [installation](#installation)
 - [Sound libraries](#sound-libraries)
 - [Writing a song by hand](#writing-a-song-by-hand)
+- [Music for games](#music-for-games)
 - [Commands and settings](#commands-and-settings)
 - [How it works](#how-it-works)
 - [Common problems](#common-problems)
+- [Your music and the rights](#your-music-and-the-rights)
 - [Credits and licences](#credits-and-licences)
 - [How it was made](#how-it-was-made)
 
-More: [instructions for agents](AGENTS.md), [full reference for songs](docs/writing-a-song.md),
+More: [instructions for agents](AGENTS.md), [full reference for songs](docs/writing-a-song.md), [all functions](docs/signatures.md),
 [how it works](docs/how-it-works.md), [mixing lessons](docs/mixing-lessons.md).
 
 ## Start with an agent
@@ -115,15 +143,14 @@ requirements: `python -m pip install torch==2.14.1 --index-url https://download.
 
 ## Sound libraries
 
-Put the libraries into one folder and tell the engine where it is:
+Put the libraries into one folder and tell the engine where it is, in a text file named `aicompose.toml` next to your songs or
+in this repository:
 
-```
-set AICOMPOSE_LIBS=D:\sounds            (Windows, cmd)
-$env:AICOMPOSE_LIBS = "D:\sounds"       (Windows, PowerShell)
-export AICOMPOSE_LIBS=~/sounds          (Linux, macOS)
+```toml
+libs = "D:/sounds"
 ```
 
-Without this variable the engine looks into `libs/` in the current folder, then into `libs/` in this repository, so that is
+Without it the engine looks into `libs/` in the current folder, then into `libs/` in this repository, so that is
 the simplest place. You only need the libraries of the instruments that you use. The folder names must match exactly.
 `python -m aicompose.doctor` shows what is found and where the missing files belong.
 
@@ -244,7 +271,8 @@ bass = bass * X.pump(song.times("kick"), song.n)         # the bass makes room f
 ```
 
 Then set the levels. Choose a reference (usually the drums in the loudest section) and place every other stem relative
-to it, in decibels, in a section **where that instrument plays**:
+to it, in decibels. The section in `at` is the one in which the instrument is measured, so it must **play there**; the level is
+always relative to the reference, here the drums of the drop:
 
 ```python
 song.set_reference(kit, "drop")
@@ -257,7 +285,7 @@ song.finish(stems, lead=["violin"], duck=["guitars"], target_lufs=-9.5)
 `env` is volume automation per section in decibels. `finish` balances left and right, lowers the `duck` stems a little
 in the middle band while a `lead` stem plays, masters the sum and writes the files.
 
-Good starting levels: bass -4 to -5, rhythm guitars -3, a lead -4 to -7, strings and pads -9 to -12, effects -12 to -18.
+Starting points, not rules: bass -4 to -5, rhythm guitars -3, a lead -4 to -7, strings and pads -9 to -12, effects -12 to -18.
 
 ### 5. Render and check
 
@@ -280,9 +308,70 @@ of the song for every version that you want to keep.
 | `midi/my_song_v1.mid` | the notes, tempo map and section markers (no sound) |
 | `cache/my_song_v1_*` | data for `analyze`; safe to delete, large for long songs |
 
-The third command measures loudness, true peak, the level of every stem in every section and silent gaps, and saves a
-spectrogram. It warns about stems that are inaudible or far too loud where they play, about gaps and about clipping.
+The third command measures loudness, true peak (of the MP3 too), the level of every stem in every section and silent gaps, and
+saves a spectrogram. It warns about stems that are inaudible or far too loud where they play, about gaps and about clipping.
 `--at 1:23` shows what plays at that time.
+
+## Music for games
+
+Your agent does this when you ask for a loop, for layers or for a set of themes. By hand it is one option of `finish`:
+
+```python
+song.finish(stems, loop=True)                                           # one loop
+song.finish(stems, layers={"calm": ["pad", "bell"],                     # the same loop, and one file for every layer
+                           "tension": ["pulse", "hats"],
+                           "fight": ["drums", "bass", "melody"]})
+```
+
+| File | Content |
+|---|---|
+| `out/<name>.wav`, `.ogg` | the loop: exactly the length of its bars, the reverb of the end continues at the start; the WAV contains loop points |
+| `out/<name>_layers/<layer>.wav`, `.ogg` | the layers: same length, start together, do not clip in any mixture |
+
+The MP3 is only for listening, because the format adds silence at the seam. I tested this by measuring, not by ear, with one loop
+of drums, guitars, piano, strings and violin and with three synthesizer layers. Played twice, WAV and OGG had no click and no hole
+at the seam, compared with the other bar lines. Rules for writing loops and layers are in the
+[reference](docs/writing-a-song.md#loops-and-layers-for-games).
+
+### In Godot
+
+I checked this against the documentation of Godot 4.8 in December 2026. I have not run it in a finished game.
+
+**One loop.** Copy the OGG file into your project, select it, switch on **Loop** in the Import dock and click **Reimport**. Play
+it with an `AudioStreamPlayer`. If you use the WAV, leave **Loop Mode** at "Detect from WAV", which reads the loop points of the file.
+
+**Layers.** `AudioStreamSynchronized` starts several files at the same moment and has a volume for each. Attach this script to an
+`AudioStreamPlayer`:
+
+```gdscript
+extends AudioStreamPlayer
+
+const LAYERS = ["calm", "tension", "fight"]
+var music := AudioStreamSynchronized.new()
+
+func _ready() -> void:
+	music.stream_count = LAYERS.size()
+	for i in LAYERS.size():
+		var layer: AudioStreamOggVorbis = load("res://music/forest_v1_layers/%s.ogg" % LAYERS[i])
+		layer.loop = true
+		music.set_sync_stream(i, layer)
+		music.set_sync_stream_volume(i, 0.0 if i == 0 else -60.0)    # only the calm layer is heard at first
+	stream = music
+	play()
+
+func fade_layer(i: int, volume_db: float, seconds: float = 2.0) -> void:
+	var set_volume := func(db: float): music.set_sync_stream_volume(i, db)
+	create_tween().tween_method(set_volume, music.get_sync_stream_volume(i), volume_db, seconds)
+```
+
+`fade_layer(2, 0.0)` brings in the fight, `fade_layer(2, -60.0)` takes it out again. Stay at 0 dB or below, then nothing clips.
+
+**Several pieces**, for example menu and fight: `AudioStreamInteractive` changes from one to the other on the next beat or bar. For
+that it needs **BPM**, **Beat Count** and **Bar Beats** in the import settings; the agent and `analyze` tell you the first two.
+
+Godot's pages: [importing audio](https://docs.godotengine.org/en/stable/tutorials/assets_pipeline/importing_audio_samples.html),
+[AudioStreamSynchronized](https://docs.godotengine.org/en/stable/classes/class_audiostreamsynchronized.html),
+[AudioStreamInteractive](https://docs.godotengine.org/en/stable/classes/class_audiostreaminteractive.html).
 
 ## Commands and settings
 
@@ -294,7 +383,7 @@ spectrogram. It warns about stems that are inaudible or far too loud where they 
 | `python -m aicompose.analyze <name> [--lead <stem>] [--json]` | measures a finished render and prints warnings |
 | `python -m aicompose.analyze <name> --at 1:23` | shows section, bar and stems at a time |
 | `python -m aicompose.install_skill [--to <folder>]` | installs the Claude skill |
-| `python -m aicompose.mp3 [name ...]` | makes MP3 files from `out/*.wav`; without names only missing or outdated ones |
+| `python -m aicompose.mp3 [name ...] [--gain -0.4]` | makes MP3 files from `out/*.wav`; without names only missing or outdated ones; `--gain` changes the level of the MP3 in dB |
 | `python -m aicompose.prep_violin` | cuts the Iowa violin recordings into notes |
 | `python -m aicompose.prep_bigband` | trims the Iowa trumpet, saxophone and bass recordings |
 | `python -m aicompose.nam_amp <file.nam>` | checks that an amplifier model is read correctly |
@@ -305,16 +394,27 @@ spectrogram. It warns about stems that are inaudible or far too loud where they 
 
 Speech is saved as `voice/<name>.wav`.
 
-Settings are environment variables. Set them before you start Python.
+Settings are in a text file `aicompose.toml`, in the folder of the song or in this repository. You need only the lines that you
+want to change:
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `AICOMPOSE_LIBS` | `libs/` in the working folder, else in this repository | sound libraries |
-| `AICOMPOSE_HOME` | current folder | working folder for `out/`, `stems/`, `midi/`, `voice/`, `cache/` |
-| `AICOMPOSE_NAM_DEVICE` | `auto` | `cpu`, `cuda` or `auto` (CUDA if available) for the guitar amplifiers |
-| `AICOMPOSE_MIX_VARIANT` | `3` | `0` plain, `1` brighter, `2` more dynamic and 3 dB quieter, `3` brighter and more dynamic |
-| `AICOMPOSE_VOICEVOX` | `<libs>/voicevox/windows-cpu/run.exe` | the VOICEVOX engine |
-| `AICOMPOSE_ESPEAK` | found automatically | the eSpeak NG program |
+```toml
+home = "."
+libs = "D:/sounds"
+device = "auto"
+mix_variant = 3
+```
+
+| Setting | Variable | Default | Meaning |
+|---|---|---|---|
+| `libs` | `AICOMPOSE_LIBS` | `libs/` in the working folder, else in this repository | sound libraries |
+| `home` | `AICOMPOSE_HOME` | current folder | working folder for `out/`, `stems/`, `midi/`, `voice/`, `cache/` |
+| `device` | `AICOMPOSE_NAM_DEVICE` | `auto` | `cpu`, `cuda` or `auto` (CUDA if available) for the guitar amplifiers |
+| `mix_variant` | `AICOMPOSE_MIX_VARIANT` | `3` | `0` plain, `1` brighter, `2` more dynamic and 3 dB quieter, `3` brighter and more dynamic |
+| | `AICOMPOSE_VOICEVOX` | `<libs>/voicevox/windows-cpu/run.exe` | the VOICEVOX engine |
+| | `AICOMPOSE_ESPEAK` | found automatically | the eSpeak NG program |
+
+An environment variable wins over the file, and the file of the song over the one in this repository. Folders in the file are
+relative to it. `python -m aicompose.doctor` shows which value is used and where it comes from.
 
 ## How it works
 
@@ -335,12 +435,14 @@ Details: [how it works](docs/how-it-works.md).
 ## Common problems
 
 - **`no samples: <folder>`**: the library is missing or in a differently named folder. The message shows the place the
-  engine looks at. Run `python -m aicompose.doctor`, check `AICOMPOSE_LIBS` and the table above.
+  engine looks at. Run `python -m aicompose.doctor`, check `libs` in `aicompose.toml` and the table above.
 - **`calibration in an empty section`**: `song.at` measures an instrument in a section where it does not play. The
   message lists the sections in which it plays.
 - **The song is quieter than `target_lufs`**: the default mix variant 3 aims 3 dB lower on purpose, so -9.5 asks
   for -12.5 LUFS. The limiter takes a little more when the drums are much louder than the rest (a short test song with
-  the levels above came out at -13.3). Ask for a higher value or set `AICOMPOSE_MIX_VARIANT=1`.
+  the levels above came out at -13.3). Ask for a higher value or set `mix_variant = 1`.
+- **`analyze` warns about the MP3 peak**: the encoding raised it. The warning contains the command that makes a slightly quieter
+  MP3; the WAV is not affected.
 - **One instrument is too loud in one section**: look at the table that `analyze` prints and correct it with `song.env`.
 - **Out of memory**: render one song at a time and close other programs.
 - **Rendering is slow**: on the processor the guitar amplifiers take most of the time. While you write, use
@@ -349,6 +451,26 @@ Details: [how it works](docs/how-it-works.md).
   [reference](docs/writing-a-song.md#samplers).
 - **`No module named aicompose`**: activate the environment and run `python -m pip install -e .` in this repository.
 - **Japanese text arrives damaged at VOICEVOX**: save it as a UTF-8 file and pass `@file.txt`.
+
+## Your music and the rights
+
+I am not a lawyer and this is no legal advice. What I know, read on the authors' pages in December 2026:
+
+- **The program does not limit your music.** The GPL covers the program, not the songs you make with it.
+- **The sound libraries have their own terms.** Synthesizers and electronic drums need none of them.
+  - Two sounds need a credit, in a game for example in the credits screen and on the shop page: the drum kit (MuldjordKit, CC BY 4.0)
+    and VOICEVOX voices.
+  - I found no library in the [table](#sound-libraries) that forbids commercial music. Unreal Instruments, Philharmonia and
+    Iowa allow it on their pages. The licence of the Kalthallen cabinets forbids passing the files on and does not mention music.
+  - VOICEVOX has the strictest rules. Each character has its own; Zundamon, for example, may be used commercially with the credit,
+    needs a paid licence without it, and is not allowed for some topics such as politics. Read the page of the character.
+  - Do not put the sound files themselves into your game or pass them on, unless their terms allow it, as CC0 does. Unreal
+    Instruments also forbids editing its files without permission.
+- **Some shops ask about AI.** Steam's [content survey](https://partner.steamgames.com/doc/gettingstarted/contentsurvey) asks you
+  to describe content that was made with AI tools and ships with the game, and it names sound. Music written by an AI agent
+  belongs there. Rules change, so look at the current ones of every shop.
+- **Copyright in music made with AI** is treated differently from country to country. If you need exclusive rights, ask someone
+  who knows the law where you live.
 
 ## Credits and licences
 

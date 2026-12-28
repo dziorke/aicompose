@@ -3,12 +3,13 @@
 independent numpy implementation that checks the order of the weights.
 
 Check one model:  python -m aicompose.nam_amp <file.nam>
-AICOMPOSE_NAM_DEVICE = auto (default: CUDA if available), cpu or cuda.
+AICOMPOSE_NAM_DEVICE, or device in aicompose.toml = auto (default: CUDA if available), cpu or cuda.
 """
 import json
-import os
 
 import numpy as np
+
+from .paths import setting
 
 
 def load_nam_config(path):
@@ -22,7 +23,7 @@ def load_nam_config(path):
 
 def device():
     import torch
-    want = os.environ.get("AICOMPOSE_NAM_DEVICE", "auto").lower()
+    want = setting("device", "auto")[0].lower()
     if want == "cpu" or not torch.cuda.is_available():
         return "cpu"
     return "cuda"

@@ -8,6 +8,10 @@ Prints length, loudness, true peak, left/right balance, the loudness of every st
 warnings: a stem that is inaudible or far too loud where it plays, a stem that is silent although it has notes, gaps,
 clipping. --lead compares one stem with the sum of the others per section and lists the third-octave bands in which it
 is louder. Saves a spectrogram with stem levels as cache/<name>_overview.png. --json prints the same as JSON.
+Single hits (an impact, a crash, a clap now and then) are judged at their loudest moment, because their average over a
+section says nothing. The MP3 is measured too: encoding can push its true peak above that of the WAV.
+For a loop (Song.finish(loop=True)) it also measures the seam: the jump from the last sample to the first, and the level
+before and after it, compared with the bar lines inside the loop.
 
 The warnings are estimates from levels and spectra. They find mistakes; whether the music is good, only ears can tell.
 """
@@ -19,11 +23,13 @@ import re
 
 import numpy as np
 import pyloudnorm as pyln
+import soundfile as sf
 from scipy.signal import butter, sosfilt
 
+from . import loop as L
 from .engines import SR
 from .mix import true_peak_env
-from .paths import CACHE
+from .paths import CACHE, OUT
 
 _meter = pyln.Meter(SR)
 HOP = SR // 10                                              # frames of 100 ms for the warnings
@@ -34,6 +40,7 @@ WEIGHT = (BANDS ** 2 / (BANDS ** 2 + 38.1 ** 2)) ** 2 * 10 ** (0.4 * (BANDS / 15
 # limits of the warnings in dB, against the sum of all other stems
 QUIET, QUIET_BAND = -18.0, -10.0    # below both (overall, and in its best third-octave band): inaudible
 LOUD = 12.0                         # above: far too loud
+MP3_PEAK = -1.0                     # dBTP
 
 
 def lufs(x):
@@ -116,7 +123,7 @@ def load_render(name):
         found = sorted(os.path.basename(f)[: -len("_stems.npz")] for f in glob.glob(os.path.join(CACHE, "*_stems.npz")))
         raise SystemExit(f"no render {name!r} in {CACHE}.\n" + (
             f"There are: {', '.join(found)}." if found else
-            "Render the song first (python my_song.py) and run this in the same folder, or set AICOMPOSE_HOME to it."))
+            "Render the song first (python my_song.py) and run this in the same folder, or write home = \"that folder\" into aicompose.toml."))
     with np.load(path) as z:
         d = {k: z[k] for k in z.files}
     with open(os.path.join(CACHE, name + "_sections.json"), encoding="utf-8") as fh:
@@ -150,9 +157,21 @@ def band_power(x):
     return out * WEIGHT / (HOP * HOP)
 
 
+def single_hits(lv, plays, a, b):
+    """The loudest frames of a stem in a section (frames a to b) if it only has single hits there: it sounds during less
+    than a third of the section, and not only as the rest of a note from the section before. Otherwise None."""
+    if not 2 <= plays[a:b].sum() < (b - a) / 3:
+        return None
+    top = lv[a:b].max()
+    if a > 0 and plays[a - 1] and top < 1.5 * lv[max(0, a - 10):a].max():
+        return None
+    return a + np.flatnonzero(lv[a:b] > 0.1 * top)              # within 10 dB of the loudest
+
+
 # ------------------------------------------------------------------ warnings
-def warnings_for(m, stems, sections, notes=None, peak_db=None, offset=0.0):
-    """List of {"kind", "stem", "section", "time", "text"}. offset: start of this audio in the full song (s)."""
+def warnings_for(m, stems, sections, notes=None, peak_db=None, offset=0.0, hits=None):
+    """List of {"kind", "stem", "section", "time", "text"}. offset: start of this audio in the full song (s).
+    hits: a list that receives the levels of single hits."""
     out = []
 
     def warn(kind, text, stem=None, section=None, time=None):
@@ -191,13 +210,20 @@ def warnings_for(m, stems, sections, notes=None, peak_db=None, offset=0.0):
             if count and not plays[a:b].any():
                 warn("silent", f"{k!r} has {count} notes in {name!r}, but the stem is silent there", k, name, t0)
                 continue
-            if a > 0 and plays[a - 1] and b - a > 40:
-                a += 20                                                 # the end of a note from the section before
-            on = np.arange(a, b)[plays[a:b]]
-            if len(on) < 5:
-                continue
+            single = single_hits(lv, plays, a, b)
+            if single is not None:
+                on = single
+            else:
+                if a > 0 and plays[a - 1] and b - a > 40:
+                    a += 20                                             # the end of a note from the section before
+                on = np.arange(a, b)[plays[a:b]]
+                if len(on) < 5:
+                    continue
             own, rest = p[on].sum(axis=0), (total - p)[on].sum(axis=0)
             diff = 10 * np.log10(own.sum() / (rest.sum() + 1e-30))
+            if single is not None and hits is not None:
+                hits.append({"stem": k, "section": name, "loudest_at": mmss(on[np.argmax(lv[on])] / 10 + offset),
+                             "against_rest_db": round(float(diff), 1) if rest.sum() > 1e-6 * loudest else None})
             main = own > own.max() * 10 ** -2.5
             best = float(np.max(10 * np.log10(own[main] / (rest[main] + 1e-30))))
             if diff < QUIET and best < QUIET_BAND:
@@ -237,7 +263,8 @@ def measure(name, m, stems, sections, lead=None, notes=None, peak_from=None, off
                                "louder_at_hz": louder_bands(stems[lead][:, s:e], rest[:, s:e])}
         r["sections"].append(sec)
     r["gaps"] = [{"start": mmss(t + offset), "length_s": n} for t, n in gaps(m)]
-    r["warnings"] = warnings_for(m, stems, sections, notes, peak, offset)
+    r["single_hits"] = []
+    r["warnings"] = warnings_for(m, stems, sections, notes, peak, offset, r["single_hits"])
     return r
 
 
@@ -248,11 +275,46 @@ def print_warnings(warnings):
         print(f"- {w['kind']}: {w['text']}")
 
 
+def check_mp3(name, r):
+    """Adds the true peak of out/<name>.mp3 to the measurements, and a warning if it is too high."""
+    mp3, wav = os.path.join(OUT, name + ".mp3"), os.path.join(OUT, name + ".wav")
+    r["mp3_true_peak_dbtp"] = None
+    if not os.path.isfile(mp3) or os.path.isfile(wav) and os.path.getmtime(mp3) < os.path.getmtime(wav):
+        return                                                  # no MP3, or one of an earlier render
+    peak = true_peak(sf.read(mp3, dtype="float32", always_2d=True)[0].T)
+    r["mp3_true_peak_dbtp"] = round(peak, 2)
+    if peak > MP3_PEAK:
+        gain = -np.ceil((peak - MP3_PEAK) * 10 + 1) / 10        # at least 0.1 dB to spare
+        r["warnings"].append({"kind": "mp3 peak", "stem": None, "section": None, "time": None, "text":
+                              f"the MP3 reaches {peak:.2f} dBTP, the encoding raised its peaks above {MP3_PEAK:.0f}; the WAV is not "
+                              f"affected. Make it a little quieter: python -m aicompose.mp3 {name} --gain {gain:.1f}"})
+
+
+def check_loop(m, info, r):
+    """Adds the measurements of the seam, if the render is a loop."""
+    r["loop"] = info.get("loop")
+    if not r["loop"]:
+        return
+    r["loop"]["seam"] = s = L.seam(m, info["bars"])
+    r["loop"]["exact_length"] = m.shape[1] == r["loop"]["samples"]
+
+    def warn(text):
+        r["warnings"].append({"kind": "loop", "stem": None, "section": None, "time": mmss(0), "text": text})
+    if s["click"]:
+        warn(f"the loop may click: the step at the seam is {s['step']}, the largest nearby is {s['step_near']}")
+    if s["hole"]:
+        warn(f"the level changes by {s['level_db']:+.1f} dB at the seam, at the other bar lines by {s['level_bars_db'][0]:+.1f} to "
+             f"{s['level_bars_db'][1]:+.1f}; is the change from the last bar to the first meant?")
+
+
 def report(name, lead=None, as_json=False):
     m, stems, sections = load_render(name)
     if lead and lead not in stems:
         raise SystemExit(f"no stem {lead!r}; there are: {', '.join(stems)}")
-    r = measure(name, m, stems, sections, lead, load_info(name)["notes"])
+    info = load_info(name)
+    r = measure(name, m, stems, sections, lead, info["notes"])
+    check_loop(m, info, r)
+    check_mp3(name, r)
     r["picture"] = picture(name, m, stems, sections)
     if as_json:
         print(json.dumps(r, indent=1))
@@ -260,9 +322,15 @@ def report(name, lead=None, as_json=False):
 
     def show(v):
         return "silent" if v is None else "%.1f" % v
-    print("length %s (%.1f s) | %s LUFS | true peak %.2f dBTP" % (mmss(r["length_s"]), r["length_s"], show(r["lufs"]),
-                                                                  r["true_peak_dbtp"]))
+    print("length %s (%.1f s) | %s LUFS | true peak %.2f dBTP%s" % (
+        mmss(r["length_s"]), r["length_s"], show(r["lufs"]), r["true_peak_dbtp"],
+        "" if r["mp3_true_peak_dbtp"] is None else ", MP3 %.2f dBTP" % r["mp3_true_peak_dbtp"]))
     print("left/right balance %+.2f dB | correlation %.2f" % (r["left_right_db"], r["correlation"]))
+    if r["loop"]:
+        s, q = r["loop"], r["loop"]["seam"]
+        print("loop of %d samples (%.3f s), %d bars, %g beats, %s | seam: step %.5f (largest nearby %.5f), level %+.1f dB%s" % (
+            s["samples"], s["seconds"], s["bars"], s["beats"], "%g BPM" % s["bpm"] if s["bpm"] else "changing tempo", q["step"],
+            q["step_near"], q["level_db"], "" if not q["level_bars_db"] else " (at the other bar lines %+.1f to %+.1f)" % tuple(q["level_bars_db"])))
     print("\nloudness per section (LUFS; stems before mastering)")
     print("%-24s %7s %7s " % ("section", "start", "MASTER") + " ".join("%9s" % k[:9] for k in stems))
     for s in r["sections"]:
@@ -275,6 +343,12 @@ def report(name, lead=None, as_json=False):
                 d = s["lead"]["against_rest_db"]
                 print("%-24s %s | louder at %s Hz" % (s["name"][:24], "alone" if d is None else "%+5.1f dB" % d,
                                                       s["lead"]["louder_at_hz"]))
+    if r["single_hits"]:
+        print("\nsingle hits at their loudest moment, against everything else at that moment (the table above shows only "
+              "their average)")
+        for h in r["single_hits"]:
+            print("%-16s %-24s %7s  %s" % (h["stem"], h["section"][:24], h["loudest_at"], "alone" if
+                                           h["against_rest_db"] is None else "%+.1f dB" % h["against_rest_db"]))
     print("\ngaps longer than 2 s:", ", ".join("%s (%.1f s)" % (g["start"], g["length_s"]) for g in r["gaps"]) or "none")
     print_warnings(r["warnings"])
     print("\npicture:", r["picture"])

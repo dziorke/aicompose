@@ -5,7 +5,8 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "aicompose"
 version = "0.1.0"
-description = "Write a song as Python code and render it to WAV, MP3, stems and MIDI"
+description = "Your AI agent composes and renders music: game music with seamless loops and layers, soundtracks, jingles, songs (WAV, OGG, MP3, stems, MIDI)"
+keywords = ["music", "game music", "soundtrack", "loops", "adaptive music", "composition", "synthesizer", "ai agent", "midi", "godot"]
 readme = "README.md"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]

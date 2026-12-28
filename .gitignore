@@ -19,3 +19,6 @@ __pycache__/
 *.pyc
 *.egg-info/
 build/
+
+# settings of this computer
+/aicompose.toml

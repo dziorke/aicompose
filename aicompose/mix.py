@@ -10,7 +10,7 @@ from scipy.signal import butter, fftconvolve, sosfilt
 
 from . import nam_amp
 from .engines import LIBS, SR, load
-from .paths import missing
+from .paths import missing, setting
 
 NAM_DIR = os.path.join(LIBS, "NAM_models")
 IR_DIR = os.path.join(LIBS, "kalthallen", "KalthallenCabsIR", "Kalthallen IRs")
@@ -18,14 +18,15 @@ RHYTHM_AMP = "Helga B 6505+ Red ch - MXR Drive.nam"
 LEAD_AMP = "Helga B 5150 BlockLetter - Boosted.nam"
 _models = {}
 
-# Mix variants for comparison (AICOMPOSE_MIX_VARIANT): "1" brighter (higher low-pass filters on guitars, reverb and
+# Mix variants for comparison (AICOMPOSE_MIX_VARIANT or mix_variant in aicompose.toml): "1" brighter (higher low-pass filters on guitars, reverb and
 # strings, master without a treble cut and with +2 dB from 9 kHz), "2" less squashed (master 3 dB quieter, lighter
 # bus compression, the limiter hardly works), "3" both (default), "0" the plain mix.
-VARIANT = os.environ.get("AICOMPOSE_MIX_VARIANT", "3")
+VARIANT = setting("mix_variant", "3")[0]
 BRIGHT, DYNAMIC = VARIANT in ("1", "3"), VARIANT in ("2", "3")
 
 
 def lp(f, f_bright):
+    """Low-pass filter whose frequency depends on the mix variant: f, or f_bright in the bright ones."""
     return LowpassFilter(f_bright if BRIGHT else f)
 
 
@@ -74,6 +75,7 @@ def _padd(a, b):
 
 
 def norm_peak(x, target=0.35, pct=99.95):
+    """Scales a signal so that its peak (without the rarest ones) is target."""
     ref = np.percentile(np.abs(x), pct) + 1e-9
     return x * (target / ref)
 
@@ -198,6 +200,7 @@ def rhythm_guitar(di, ir):
 
 
 def lead_guitar(di, model=LEAD_AMP):
+    """DI guitar -> NAM lead amplifier -> cabinet -> EQ and compression."""
     x = norm_peak(di, 0.22)
     x = pb([HighpassFilter(130), PeakFilter(900, 2.5, 0.8)], x)
     y = amp(x, model)
@@ -220,6 +223,7 @@ def clean_guitar(di):
 
 
 def bass_chain(di):
+    """DI bass -> clean low part and distorted upper part -> EQ and compression."""
     x = norm_peak(di, 0.5)
     low = pb([LowpassFilter(170), Compressor(threshold_db=-20, ratio=4, attack_ms=15, release_ms=150)], x)
     grit = pb([HighpassFilter(300), Distortion(drive_db=22), LowpassFilter(3800), PeakFilter(1000, 3.0, 1.0)], x)
@@ -306,6 +310,7 @@ def duck_band(x, key, lo=900, hi=4500, depth_db=-4.5, attack=0.03, release=0.25)
 
 
 def strings_bus(st):
+    """EQ for a string section."""
     return pb([HighpassFilter(140), PeakFilter(400, -3.0, 1.0), PeakFilter(2500, -1.5, 1.0), lp(12000, 16000)], st)
 
 
@@ -318,6 +323,7 @@ def reverb(x, room=0.82, damp=0.45, predelay_ms=25, width=1.0):
 
 
 def true_peak_env(x, os_factor=4):
+    """The highest value around every sample, with oversampling."""
     from scipy.signal import resample_poly
     up = np.abs(resample_poly(x, os_factor, 1, axis=1)).max(axis=0)
     n = x.shape[1]
@@ -336,17 +342,22 @@ def limiter(x, ceiling_db=-1.0, window_ms=50.0):
     return x * g[None, :].astype(np.float32), 20 * np.log10(g + 1e-12)
 
 
+def master_tilt(tilt=None):
+    """The filters at the end of the master for the chosen mix variant."""
+    tilt = tilt if tilt is not None else [HighShelfFilter(11000, 1.0)]
+    if BRIGHT:  # no treble cut in the master, a light boost instead
+        tilt = [f for f in tilt if not (isinstance(f, HighShelfFilter) and f.gain_db < 0)] + [HighShelfFilter(9000, 2.0)]
+    return tilt
+
+
 def master(x, target_lufs=-10.5, tilt=None):
     """Bus compression, tilt EQ (a list of pedalboard filters), loudness, limiter. Returns (audio, statistics).
     In the variants "2" and "3" the result is about 3 dB quieter than target_lufs."""
     import pyloudnorm as pyln
     chain = [HighpassFilter(28), Compressor(threshold_db=-16, ratio=1.25 if DYNAMIC else 1.7, attack_ms=30, release_ms=220)]
-    tilt = tilt if tilt is not None else [HighShelfFilter(11000, 1.0)]
-    if BRIGHT:  # no treble cut in the master, a light boost instead
-        tilt = [f for f in tilt if not (isinstance(f, HighShelfFilter) and f.gain_db < 0)] + [HighShelfFilter(9000, 2.0)]
     if DYNAMIC:
         target_lufs -= 3.0
-    chain += tilt
+    chain += master_tilt(tilt)
     x = pb(chain, x)
     meter = pyln.Meter(SR)
     lufs = meter.integrated_loudness(x.T)

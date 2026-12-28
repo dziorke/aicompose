@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import soundfile as sf
 
+from . import loop as L
 from . import mix as X
 from . import midi
 from .engines import SR
@@ -45,6 +46,7 @@ class Song:
         self.tempo = tempo if isinstance(tempo, TempoMap) else self._tempo_map(tempo)
         self.total = self.sec(self.beat(self.bars)) + tail     # length of the render in seconds
         self.n = int(self.total * SR)                          # ... and in samples
+        self.loop_n = round(self.sec(self.beat(self.bars)) * SR)    # the bars without the tail, in samples
         self.tracks = {}
         self.ref = None
 
@@ -119,9 +121,11 @@ class Song:
         return sorted(self.sec(x.t) for t in tracks for x in self.notes(t))
 
     def zeros(self):
+        """An empty stereo buffer for song.put."""
         return np.zeros((2, self.n), np.float32)
 
     def fit(self, x):
+        """Cuts or pads audio to the length of the song."""
         return X.fit(x, self.n)
 
     def put(self, buf, beat, y, pan=0.0, gain=1.0):
@@ -172,18 +176,47 @@ class Song:
         return X.envelope_gain(self.n, pts, ramp)
 
     # ------------------------------------------------------------------ mix, master, export
-    def mixdown(self, stems, lead=(), duck=(), duck_db=-3.0, target_lufs=-9.5, tilt=None, fade=2.0, pre_master=None):
+    def _check_layers(self, stems, layers):
+        """{stem: its layer}; every stem must be in exactly one layer."""
+        home = {}
+        for name, members in layers.items():
+            if isinstance(members, str):
+                raise ValueError(f"layer {name!r}: write a list of stems, [{members!r}]")
+            for k in members:
+                if k not in stems:
+                    raise ValueError(f"layer {name!r}: no stem {k!r}; there are {list(stems)}")
+                if k in home:
+                    raise ValueError(f"the stem {k!r} is in the layers {home[k]!r} and {name!r}; played together it would sound twice")
+                home[k] = name
+        lost = [k for k in stems if k not in home]
+        if lost:
+            raise ValueError(f"these stems are in no layer: {lost}")
+        return home
+
+    def mixdown(self, stems, lead=(), duck=(), duck_db=-3.0, target_lufs=-9.5, tilt=None, fade=2.0, pre_master=None,
+                loop=False, layers=None):
         """Left/right balance of every stem, the 900-4500 Hz band of the duck stems lowered under the lead stems,
         sum, master, trimming of silence at the end. pre_master: a function applied to the sum before mastering.
+        loop: exactly the bars of the song, with the tail folded onto the start, no fade; pre_master gets the loop with
+        some seconds of itself before and after. layers: see finish(); here a lead only ducks stems of its own layer.
         Returns (master, stems, statistics)."""
         stems = {k: X.balance_lr(v) for k, v in stems.items()}
         unknown = [k for k in (*lead, *duck) if k not in stems]
         if unknown:
             raise ValueError(f"no such stems: {unknown}; there are {list(stems)}")
-        if lead:
+        home = self._check_layers(stems, layers) if layers else {}
+        if lead and layers:
+            dry = dict(stems)
+            for k in duck:
+                keys = [dry[j] for j in lead if home[j] == home[k]]
+                if keys:
+                    stems[k] = X.duck_band(stems[k], sum(keys), depth_db=duck_db)
+        elif lead:
             key = sum(stems[k] for k in lead)
             for k in duck:
                 stems[k] = X.duck_band(stems[k], key, depth_db=duck_db)
+        if loop:
+            stems = {k: L.fold(v, self.loop_n, repr(k)) for k, v in stems.items()}
         mixbus = sum(stems.values())
         peak = float(np.max(np.abs(mixbus)))
         if peak < 1e-6:
@@ -191,6 +224,9 @@ class Song:
         norm = 0.5 / peak
         stems = {k: v * norm for k, v in stems.items()}
         mixbus = mixbus * norm
+        if loop:
+            master, stats = L.master(mixbus, pre_master, target_lufs=target_lufs, tilt=tilt)
+            return master, stems, stats
         if pre_master is not None:
             mixbus = pre_master(mixbus)
         master, stats = X.master(mixbus, target_lufs=target_lufs, tilt=tilt)
@@ -236,15 +272,48 @@ class Song:
         return out
 
     def export_midi(self, path=None):
+        """Writes only midi/<name>.mid."""
         os.makedirs(MIDI, exist_ok=True)
         return midi.export(path or os.path.join(MIDI, self.name + ".mid"), list(self.tracks.values()), self.tempo,
                            self.beat(self.bars), self.title, self.key,
                            [(nm, self.beat(b)) for nm, b, _ in self.sections],
                            [(self.beat(b), m) for b, m in self.meters])
 
-    def finish(self, stems, mp3=True, **options):
-        """mixdown() + export(); options as in mixdown()."""
+    def finish(self, stems, mp3=True, ogg=None, loop=False, layers=None, **options):
+        """mixdown() + export(); options as in mixdown(). loop=True: the file repeats without a seam. layers: for example
+        {"calm": ["pad", "piano"], "fight": ["drums", "guitars"]}, writes out/<name>_layers/ with one loop per layer;
+        includes loop=True. ogg: write OGG files too (default: only for loops)."""
+        loop = loop or bool(layers)
+        if layers and options.get("pre_master"):
+            raise ValueError("pre_master cannot be used with layers: an effect on the sum cannot be split between them")
         log("mix and master...")
-        master, stems, stats = self.mixdown(stems, **options)
+        master, stems, stats = self.mixdown(stems, loop=loop, layers=layers, **options)
         log("master:", {k: round(float(v), 2) for k, v in stats.items()})
-        return self.export(master, stems, mp3=mp3)
+        path = self.export(master, stems, mp3=mp3)
+        if ogg or (ogg is None and loop):
+            L.write_ogg(path[:-4] + ".ogg", master)
+        if loop:
+            L.mark_wav(path)
+            self._describe_loop()
+        if layers:
+            parts, stats = L.master_layers({nm: sum(stems[k] for k in ks) for nm, ks in layers.items()},
+                                           options.get("target_lufs", -9.5), options.get("tilt"))
+            folder = os.path.join(OUT, self.name + "_layers")
+            for nm, x in parts.items():
+                L.write(folder, nm, x)
+            log(f"layers: {', '.join(parts)} in {folder}; all together {stats['lufs_all_layers']:.1f} LUFS, highest possible "
+                f"peak {stats['worst_peak_dbtp']:.2f} dBTP")
+        return path
+
+    def _describe_loop(self):
+        """Prints what a game engine wants to know and adds it to the data for analyze."""
+        beats = self.beat(self.bars)
+        bpm = self.tempo.seg[0][1] if all(v0 == v1 == self.tempo.seg[0][1] for _, v0, v1 in self.tempo.seg) else None
+        path = os.path.join(CACHE, self.name + "_info.json")
+        with open(path, encoding="utf-8") as fh:
+            info = json.load(fh)
+        info["loop"] = {"samples": self.loop_n, "seconds": self.loop_n / SR, "bars": self.bars, "beats": beats, "bpm": bpm}
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(info, fh)
+        log(f"loop: {self.loop_n} samples ({self.loop_n / SR:.3f} s), {self.bars} bars, {beats:g} beats, "
+            f"{f'{bpm:g} BPM' if bpm else 'changing tempo'}; use the WAV or OGG, an MP3 has a gap at the seam")

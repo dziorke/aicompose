@@ -19,6 +19,7 @@ def _sos(order, wn, kind):
 
 
 def midi_hz(m):
+    """Frequency of a MIDI pitch."""
     return 440.0 * 2 ** ((m - 69) / 12)
 
 
@@ -40,11 +41,13 @@ def saw(freq, n, phase0=0.0):
 
 
 def sine(freq, n, phase0=0.0):
+    """Sine wave; freq is a scalar or an array (n,)."""
     f = np.broadcast_to(np.asarray(freq, np.float64), (n,))
     return np.sin(2 * np.pi * (phase0 + np.cumsum(f / SR))).astype(np.float32)
 
 
 def adsr(n, a=0.01, d=0.1, s=0.8, r=0.2, gate=None):
+    """Envelope: attack, decay, sustain level and release; the release starts at gate."""
     gate = n if gate is None else min(n, gate)
     e = np.zeros(n, np.float32)
     A, D, R = int(a * SR), int(d * SR), int(r * SR)
@@ -66,19 +69,23 @@ def adsr(n, a=0.01, d=0.1, s=0.8, r=0.2, gate=None):
 
 
 def lp(x, fc, order=2):
+    """Low-pass filter."""
     return sosfilt(_sos(order, float(min(fc, SR * 0.45)), "low"), x).astype(np.float32)
 
 
 def hp(x, fc, order=2):
+    """High-pass filter."""
     return sosfilt(_sos(order, float(fc), "high"), x).astype(np.float32)
 
 
 def bp(x, f, q):
+    """Band-pass filter around f; a higher q is narrower."""
     lo, hi = f / (1 + 0.5 / q), f * (1 + 0.5 / q)
     return sosfilt(_sos(2, (float(lo), float(min(hi, SR * 0.45))), "band"), x).astype(np.float32)
 
 
 def noise(n, seed=0):
+    """White noise."""
     return np.random.default_rng(seed).standard_normal(n).astype(np.float32)
 
 
@@ -92,6 +99,7 @@ def blend(versions, pos):
 
 
 def bitcrush(x, bits=10, down=2):
+    """Fewer bits and a lower sample rate (digital dirt)."""
     q = 2 ** (bits - 1)
     y = np.round(x * q) / q
     if down > 1:
@@ -101,6 +109,7 @@ def bitcrush(x, bits=10, down=2):
 
 # ------------------------------------------------------------------ pads, leads, basses
 def supersaw(m, dur, rel=1.2, voices=7, detune=0.18, cutoff=2600, rng=None):
+    """Wide pad of detuned saws with a slow attack (0.35 s)."""
     rng = rng or np.random.default_rng(0)
     n = int((dur + rel) * SR)
     f0 = midi_hz(m)
@@ -114,6 +123,7 @@ def supersaw(m, dur, rel=1.2, voices=7, detune=0.18, cutoff=2600, rng=None):
 
 
 def fm_bell(m, dur, rel=1.6, ratio=3.5, index=2.2):
+    """Bell or glass sound (FM), dies away by itself."""
     n = int((dur + rel) * SR)
     f = midi_hz(m)
     t = np.arange(n) / SR
@@ -141,12 +151,14 @@ def soft_lead(m, dur, rel=0.4, glide_from=None, vib=0.12):
 
 
 def sub_bass(m, dur, rel=0.08):
+    """Round sub bass: a sine with light saturation."""
     n = int((dur + rel) * SR)
     y = sine(midi_hz(m), n) + 0.15 * sine(midi_hz(m + 12), n)
     return np.tanh(1.6 * y).astype(np.float32) * adsr(n, 0.004, 0.1, 0.9, rel, gate=int(dur * SR))
 
 
 def reese(m, dur, rel=0.1, cutoff=700):
+    """Reese bass: two detuned saws with a slowly moving filter."""
     n = int((dur + rel) * SR)
     f = midi_hz(m)
     y = saw(f * 2 ** (0.12 / 12), n) + saw(f * 2 ** (-0.12 / 12), n, 0.5)
@@ -338,6 +350,7 @@ def kick_tail(m, lo=45.0, hi=72.0):
 
 
 def kick808(dur=0.5, f0=48.0, drive=2.5):
+    """Long, soft 808 kick."""
     n = int(dur * SR)
     t = np.arange(n) / SR
     f = f0 + (160 - f0) * np.exp(-t * 28)

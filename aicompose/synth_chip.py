@@ -51,6 +51,7 @@ def chip_noise(dur, period=4, decay=30.0, seed=0):
 
 
 def chip_kick(seed=0):
+    """8-bit kick."""
     n = int(0.16 * SR)
     t = np.arange(n) / SR
     ph = np.cumsum((48 + 190 * np.exp(-t * 45)) / SR) % 1.0
@@ -59,10 +60,12 @@ def chip_kick(seed=0):
 
 
 def chip_snare(seed=0):
+    """8-bit snare."""
     return chip_noise(0.17, 6, 20, seed) * 0.8
 
 
 def chip_hat(open_=False, seed=0):
+    """8-bit hi-hat, closed or open."""
     return chip_noise(0.16 if open_ else 0.045, 1, 18 if open_ else 70, seed) * 0.5
 
 
@@ -96,6 +99,7 @@ def fb_saw(m, dur, rel=0.16, seed=0):
 
 
 def clap(seed=0):
+    """Electronic clap."""
     n = int(0.32 * SR)
     t = np.arange(n) / SR
     x = bp(noise(n, seed), 1500, 1.0) + 0.5 * hp(noise(n, seed + 1), 4000)

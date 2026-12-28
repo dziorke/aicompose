@@ -23,6 +23,7 @@ def n(name):
 
 
 def name(midi):
+    """66 -> 'F#4'."""
     return f"{NAMES[midi % 12]}{midi // 12 - 1}"
 
 
@@ -44,6 +45,7 @@ class Track:
     params: dict = field(default_factory=dict)
 
     def add(self, *a, **k):
+        """Adds one note; t and dur in beats."""
         self.notes.append(Note(*a, **k))
         return self.notes[-1]
 
@@ -166,6 +168,7 @@ def melody(text, start, track, vel=100, art="sus", transpose=0):
 #   -  extends the previous token,  .  silence (muted)
 #   d  dead note (scratch)
 def power(root, kind="5"):
+    """The pitches of a guitar chord on a root; kinds: 5, 5l, 1, m, M, add9."""
     if kind == "5":
         return [root, root + 7, root + 12]
     if kind == "5l":            # root and fifth only (tight chug)

@@ -12,7 +12,8 @@ laws.
   Measure only while it plays, and still check the table from `analyze`.
 - **Calibrate long notes and short notes separately.** If one stem has a sustained organ and a staccato organ, two calls of
   `at` and a sum are better than one call.
-- **Set rare hits by their peak, not by RMS.** Claps or single electronic hits have hardly any average level.
+- **Set rare hits by their peak, not by RMS.** Claps or single electronic hits have hardly any average level. `analyze` lists
+  them separately, compared with everything else at their loudest moment. Judge them by that line, not by the section table.
 - **One level does not fit all sections.** Use `env` to raise a quiet intro instrument or to lower a lead in the finale.
 
 ## Tone
@@ -49,5 +50,6 @@ laws.
 - **Leave dynamics.** Compared by ear, a brighter master, 3 dB quieter and with lighter compression, was the better one. That
   is mix variant 3, the default.
 - **Check the true peak, not the sample peak.** MP3 encoding can push peaks between the samples over full scale.
+  `analyze` measures the MP3 too; `python -m aicompose.mp3 <name> --gain -0.4` makes a quieter MP3 from the same WAV.
 - **Look for holes.** `analyze` lists silent gaps longer than two seconds; it once found 18 seconds of forgotten silence.
 - **Measurements find mistakes, ears judge music.** A render with perfect numbers can still be boring.

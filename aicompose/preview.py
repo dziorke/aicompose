@@ -12,7 +12,7 @@ of every stem with warnings. Full renders, stems and MIDI files are not touched.
 How it works: the script runs as usual, but on a shortened time axis that contains only the wanted bars and the
 sections in which levels are calibrated (Song.set_reference and Song.at). So the levels are nearly those of the full
 song. Not identical: random choices (which recording of a note is used) differ, sounds that began before the part are
-started again at its first beat, and reverb from before it is missing. Sounds that the script places itself with
+started again at its first beat, and reverb from before it is missing (in a loop also the tail that comes back at the start). Sounds that the script places itself with
 mix.put instead of Song.put are not filtered and can leak in at the start.
 """
 import argparse
@@ -160,7 +160,7 @@ class PreviewSong(S.Song):
     def mixdown(self, stems, **options):
         if self.needed:
             raise _Again(self.needed)
-        return super().mixdown(stems, **{**options, "fade": 0.0})
+        return super().mixdown(stems, **{**options, "fade": 0.0, "loop": False})
 
     def export(self, master, stems, mp3=True):
         t0, t1 = (self.sec(t) for t in self.wanted)

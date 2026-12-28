@@ -23,11 +23,10 @@ import time
 
 from . import mix as X
 from .engines import DrumEngine
-from .paths import HOME, LIBS
+from .paths import HOME, LIBS, REPO, SETTINGS, VARIABLES, setting
 from .synth_industrial import METAL
 from .synth_world import PERC_MAP
 
-REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UI = "https://unreal-instruments.wixsite.com/unreal-instruments/"
 IOWA = "https://theremin.music.uiowa.edu/"
 VSCO = "https://github.com/sgossner/VSCO-2-CE"
@@ -199,6 +198,16 @@ def play_test(make, pitch):
         return f"{type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}"
 
 
+def check_settings():
+    """The value of every setting and where it comes from."""
+    values = {"home": HOME, "libs": LIBS, "device": None, "mix_variant": None}
+    out = {}
+    for key, default in (("home", HOME), ("libs", LIBS), ("device", "auto"), ("mix_variant", "3")):
+        value, source = setting(key, default)
+        out[key] = {"value": values[key] or value, "from": source}
+    return out
+
+
 def examine(play=False):
     libs = {k: check_library(k) for k in LIBRARIES}
     instruments = {}
@@ -214,7 +223,7 @@ def examine(play=False):
         instruments[name] = r
     guide = os.path.join(REPO, "AGENTS.md")
     return {"engine": REPO, "guide": guide if os.path.isfile(guide) else None, "python": sys.executable,
-            "library_folder": LIBS, "library_folder_exists": os.path.isdir(LIBS), "working_folder": HOME,
+            "settings": check_settings(), "library_folder": LIBS, "library_folder_exists": os.path.isdir(LIBS), "working_folder": HOME,
             "system": check_system(), "libraries": libs, "voices": check_voices(), "instruments": instruments,
             "without_libraries": NO_LIBRARY}
 
@@ -225,9 +234,12 @@ def show(r):
     if r["guide"]:
         print("guide for agents", r["guide"])
     print("python          ", s["python"], "-", r["python"])
-    print("working folder  ", r["working_folder"], "(songs are written here; AICOMPOSE_HOME)")
-    print("library folder  ", r["library_folder"], "(AICOMPOSE_LIBS)" if r["library_folder_exists"] else
-          "- DOES NOT EXIST; set AICOMPOSE_LIBS to your folder")
+    print("working folder  ", r["working_folder"], "(songs are written here)")
+    print("library folder  ", r["library_folder"], "" if r["library_folder_exists"] else
+          f"- DOES NOT EXIST; write libs = \"your folder\" into {SETTINGS} or set AICOMPOSE_LIBS")
+    print("settings         " + "\n                 ".join(
+        f"{k} = {v['value']}  (from: {v['from']}{'' if v['from'] != 'default' else '; change it with ' + VARIABLES[k]})"
+        for k, v in r["settings"].items()))
     print("amplifiers on   ", s["amplifier_device"] or "nothing: torch is not installed", f"({s['graphics_card']})" if s["graphics_card"] else "")
     lost = [p for p, v in s["packages"].items() if v is None]
     print("packages        ", "all installed" if not lost else "MISSING: " + ", ".join(lost) +

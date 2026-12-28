@@ -1,6 +1,6 @@
 ---
 name: make-music
-description: Compose and render original music with AICompose - songs, instrumentals, beats, soundtracks, loops, jingles - as WAV, MP3, stems and MIDI, and revise them from the person's feedback. Use when someone asks to make, write, compose or produce a song, track, beat or background music, or to change a song made this way ("at 1:23 the guitar is too loud").
+description: Compose and render original music with AICompose - songs, instrumentals, beats, game music, soundtracks, seamless loops, layers for adaptive music, sets of related themes, jingles - as WAV, OGG, MP3, stems and MIDI, and revise them from the person's feedback. Use when someone asks to make, write, compose or produce a song, track, beat, loop, theme, soundtrack or background music for a game, video or podcast, or to change a song made this way ("at 1:23 the guitar is too loud").
 ---
 
 # Make music

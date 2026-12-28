@@ -14,6 +14,7 @@ AICompose is free software (GPL-3.0-or-later). Everything runs offline at 48 kHz
 | `mix` | effects, instrument chains, limiter, master |
 | `instruments` | samplers with their usual processing |
 | `song` | sections, calibration, automation, mixdown, export |
+| `loop` | seamless loops, layers for games, OGG files and loop points |
 | `midi`, `mp3`, `analyze` | output files, measurements and warnings |
 | `preview` | renders a part of a song |
 | `doctor`, `install_skill` | what works on this computer; the Claude skill |
@@ -70,6 +71,16 @@ there, `at` raises an error.
 The limiter works with 4 times oversampling and looks ahead. Its gain is the moving average of the lowest gain needed nearby, so
 it follows smoothly and stays under the ceiling. A final check lowers the whole song if a peak still exceeds -1 dBTP.
 
+## Loops
+
+For a loop, the part of every stem after the last bar is added to its start, before the stems are mixed. The master runs over the
+loop with five seconds of its own end before it and of its own start after it, and only the middle is kept. So compressor and
+limiter are in the same state on both sides of the seam. The length is rounded to a whole sample, at most 0.01 ms.
+
+Layers get the filters of the master and one common gain. At every moment (with 4 times oversampling) the positive values of all
+layers are added, and so are the negative ones. The gain keeps the larger of these two sums below -1 dBTP. Fading a layer down can
+only make them smaller, so no mixture can clip. The OGG files can be a little higher, because they are compressed.
+
 ## Preview
 
 `preview` runs the song script with a changed `Song`. Its time axis keeps the real length only in the wanted bars and in the
@@ -84,6 +95,9 @@ differ.
 with the sum of the others. "Inaudible" means more than 18 dB below the rest while the stem plays, and also more than 10 dB
 below it in its best band. "Far too loud" means more than 12 dB above the others, each side measured while it plays. These
 limits are estimates.
+
+A stem that sounds during less than a third of a section counts as single hits. It is judged only by the frames within 10 dB of
+its loudest one, because its average mostly measures the silence and the tail between the hits.
 
 ## Repeatability
 

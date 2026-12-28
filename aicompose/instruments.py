@@ -31,7 +31,7 @@ def drum_kit(song, track, seed=5, cymbals_db=-3.0):
 
 
 def layered_snare(song, track, seed=71, layer=0.35, drive=1.5, room=0.25):
-    """Electronic music snare: MuldjordKit + a synthetic layer, compressed and saturated. Uses only pitch 38."""
+    """Electronic music snare, plays ONLY pitch 38: MuldjordKit + a synthetic layer, compressed and saturated."""
     notes = [x for x in song.notes(track) if x.pitch == 38]
     mk = {k: song.fit(v) for k, v in E.DrumEngine(seed=seed).render(notes, song.tempo, song.total).items()}
     snare = mk["Snare_top"] + 0.4 * mk["Snare_bottom"] + 0.25 * (mk["AmbL"] + mk["AmbR"])
@@ -50,7 +50,8 @@ def layered_snare(song, track, seed=71, layer=0.35, drive=1.5, room=0.25):
 
 
 def cymbals(song, track, seed=72):
-    """Hi-hats and cymbals of the kit for electronic beats (all notes except the snare)."""
+    """Hi-hats and cymbals for electronic beats, plays every pitch EXCEPT 38 (through the hi-hat and overhead
+    microphones, so give it no kicks or toms)."""
     notes = [x for x in song.notes(track) if x.pitch != 38]
     mc = {k: song.fit(v) for k, v in E.DrumEngine(seed=seed).render(notes, song.tempo, song.total).items()}
     return (X.pan(X.pb([X.HighpassFilter(500), X.HighShelfFilter(8000, -3.0)], mc["Hihat"]), 0.3) +
@@ -73,6 +74,7 @@ def rhythm_guitars(song, left, right, seeds=(17, 18), cabs=CABS_OPEN, jitter_ms=
 
 
 def lead_guitar(song, track, seed=37, pan=0.05, reverb=0.3):
+    """Distorted lead guitar with reverb, for one melody line; plays bends, slides, hammer-ons and vibrato."""
     eng = E.GuitarEngine(channel=0, seed=seed, jitter_ms=2.0, strum_ms=0)
     di = song.fit(eng.render(E.prepare_legato(song.notes(track)), song.tempo, song.total))
     x = X.pan(X.lead_guitar(di), pan)
@@ -80,6 +82,7 @@ def lead_guitar(song, track, seed=37, pan=0.05, reverb=0.3):
 
 
 def clean_guitar(song, track, seed=35, reverb=0.45):
+    """Clean electric guitar with chorus and reverb."""
     eng = E.GuitarEngine(channel=1, seed=seed, jitter_ms=3.0, strum_ms=6.0)
     di = song.fit(eng.render(song.notes(track), song.tempo, song.total))
     x = song.fit(X.clean_guitar(di))
@@ -87,6 +90,7 @@ def clean_guitar(song, track, seed=35, reverb=0.45):
 
 
 def bass_guitar(song, track, seed=19):
+    """Bass guitar with compression and some distortion, in the middle."""
     di = song.fit(E.BassEngine(seed=seed).render(song.notes(track), song.tempo, song.total))
     return X.pan(X.bass_chain(di), 0.0)
 
@@ -117,6 +121,7 @@ def brass_section(song, track, reverb=0.3):
 
 
 def piano(song, track, reverb=0.35):
+    """Upright piano with light compression and reverb."""
     x = song.fit(E.piano_sampler().render(song.notes(track), song.tempo, song.total))
     x = X.pb([X.HighpassFilter(90), X.HighShelfFilter(5000, -2.5),
               X.Compressor(threshold_db=-20, ratio=3, attack_ms=5, release_ms=120)], x)
