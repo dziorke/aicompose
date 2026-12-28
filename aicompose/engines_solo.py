@@ -8,6 +8,7 @@ import re
 import numpy as np
 
 from .engines import LIBS, SR, Buffer, env_fade, load, lowpass, read_varispeed
+from .paths import missing
 
 NOTE = {"C": 0, "Cs": 1, "D": 2, "Ds": 3, "E": 4, "F": 5, "Fs": 6, "G": 7, "Gs": 8, "A": 9, "As": 10, "B": 11}
 
@@ -59,7 +60,8 @@ class ViolinEngine:
                 midi, dyn, st, art = int(m.group(1)), m.group(2), m.group(3), m.group(4)
                 self.pool[(art, dyn)].setdefault(midi, []).append((st, f))
         if not any(self.pool.values()):
-            raise RuntimeError("no samples: " + self.ROOT + " (run python -m music_engine.prep_violin)")
+            raise missing(self.ROOT, "If the Iowa recordings are there already, cut them into notes: "
+                                     "python -m aicompose.prep_violin")
         self.prev_string = None
 
     def pick(self, art, dyn, pitch):
@@ -162,7 +164,7 @@ class ClassicalGuitarEngine:
             elif dyn in ("forte", "piano"):
                 self.pool[dyn][midi] = f
         if not self.pool["forte"]:
-            raise RuntimeError("no samples: " + self.ROOT)
+            raise missing(self.ROOT)
 
     def _one(self, layer, pitch, n_out, detune_c):
         d = self.pool[layer]

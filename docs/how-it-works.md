@@ -1,6 +1,6 @@
 # How it works
 
-Music engine by Filip, GPL-3.0-or-later. Everything runs offline at 48 kHz in 32-bit floating point.
+AICompose by Filip, GPL-3.0-or-later. Everything runs offline at 48 kHz in 32-bit floating point.
 
 ## Modules
 
@@ -14,7 +14,9 @@ Music engine by Filip, GPL-3.0-or-later. Everything runs offline at 48 kHz in 32
 | `mix` | effects, instrument chains, limiter, master |
 | `instruments` | samplers with their usual processing |
 | `song` | sections, calibration, automation, mixdown, export |
-| `midi`, `mp3`, `analyze` | output files and measurements |
+| `midi`, `mp3`, `analyze` | output files, measurements and warnings |
+| `preview` | renders a part of a song |
+| `doctor`, `install_skill` | what works on this computer; the Claude skill |
 | `prep_violin`, `prep_bigband` | preparation of the Iowa recordings |
 | `voice`, `voicevox`, `espeak` | speech |
 | `paths` | folders and settings |
@@ -48,7 +50,7 @@ that gets so fast that it becomes a tone.
 
 The clean recording goes through an EQ, a Neural Amp Modeler network and a blend of two cabinet impulse responses. The signal is
 processed in blocks that keep the full history of the network, so the blocks join without seams. Older model files (version
-0.5) are converted while loading. `python -m music_engine.nam_amp <file>` compares the network with a second, independent
+0.5) are converted while loading. `python -m aicompose.nam_amp <file>` compares the network with a second, independent
 implementation in numpy.
 
 ## Levels
@@ -67,6 +69,21 @@ there, `at` raises an error.
 
 The limiter works with 4 times oversampling and looks ahead. Its gain is the moving average of the lowest gain needed nearby, so
 it follows smoothly and stays under the ceiling. A final check lowers the whole song if a peak still exceeds -1 dBTP.
+
+## Preview
+
+`preview` runs the song script with a changed `Song`. Its time axis keeps the real length only in the wanted bars and in the
+sections that `set_reference` and `at` measure; everything between shrinks to at most three seconds. Notes outside are left out.
+If a level is calibrated in a section that is not on the axis yet, the script starts again with that section, and the next
+preview of the same part remembers it. So the levels fit the full song, while random choices and reverb from earlier bars
+differ.
+
+## Warnings
+
+`analyze` splits every stem into 100 ms frames and third-octave bands, weighted like the LUFS measurement. It compares a stem
+with the sum of the others. "Inaudible" means more than 18 dB below the rest while the stem plays, and also more than 10 dB
+below it in its best band. "Far too loud" means more than 12 dB above the others, each side measured while it plays. These
+limits are estimates.
 
 ## Repeatability
 

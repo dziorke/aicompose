@@ -9,6 +9,7 @@ import numpy as np
 import soundfile as sf
 
 from .engines import LIBS, SR, Buffer, detect_f0, env_fade, load, read_varispeed
+from .paths import missing
 
 NOTE = {"C": 0, "C#": 1, "D": 2, "D#": 3, "E": 4, "F": 5, "F#": 6, "G": 7, "G#": 8, "A": 9, "A#": 10, "B": 11}
 
@@ -19,7 +20,7 @@ class OneShot:
 
     def __init__(self, items, attack=0.01, release=0.6, gain=1.0, loops=None, seed=81):
         if not items:
-            raise RuntimeError("no samples for this instrument in " + LIBS)
+            raise missing(LIBS, "The samples of this organ, bell or other single-sample instrument are missing.")
         self.items = sorted(items)
         self.attack, self.release, self.gain = attack, release, gain
         self.loops = loops or {}
@@ -64,7 +65,7 @@ def organ_aeolus():
     """FreePats Church Organ Emulation (Aeolus): one sample per tritone, C2-C7, loop points from the SFZ file."""
     found = glob.glob(os.path.join(LIBS, "freepats_organ", "*", "*.sfz"))
     if not found:
-        raise RuntimeError("no .sfz file in " + os.path.join(LIBS, "freepats_organ", "<folder>"))
+        raise missing(os.path.join(LIBS, "freepats_organ", "<folder>", "*.sfz"))
     root = os.path.dirname(found[0])
     with open(found[0], encoding="utf-8", errors="ignore") as fh:
         sfz = fh.read()
@@ -95,13 +96,18 @@ def tubular_bells():
 def vsco_perc(name):
     """One VSCO percussion sample (gong, cymbal...) as a 48 kHz stereo array, e.g. 'gongHit_fff.wav'."""
     p = os.path.join(LIBS, "VSCO-2-CE", "Percussion", name)
+    if not os.path.isfile(p):
+        raise missing(p)
     return np.stack([load(p, 0), load(p, 1)])
 
 
 def chop_bank(targets, path=None):
     """Cuts a vocal recording into pieces at the silences and tunes each piece to the nearest pitch in targets
     (MIDI numbers). Returns a list of mono arrays. Default recording: ogavocal/jp_vocal_sfx.wav."""
-    x = load(path or os.path.join(LIBS, "ogavocal", "jp_vocal_sfx.wav"))
+    path = path or os.path.join(LIBS, "ogavocal", "jp_vocal_sfx.wav")
+    if not os.path.isfile(path):
+        raise missing(path)
+    x = load(path)
     h = 480
     m = len(x) // h
     env = 20 * np.log10(np.sqrt(np.mean(x[: m * h].reshape(m, h) ** 2, 1)) + 1e-9)

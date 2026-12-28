@@ -9,6 +9,7 @@ import re
 import numpy as np
 
 from .engines import LIBS, SR, Buffer, MultiSampler, env_fade, load, read_varispeed
+from .paths import missing
 
 NOTE = {"C": 0, "Cs": 1, "D": 2, "Ds": 3, "E": 4, "F": 5, "Fs": 6, "G": 7, "Gs": 8, "A": 9, "As": 10, "B": 11}
 
@@ -18,6 +19,10 @@ def iowa(inst, layer=None, attack=0.01, release=0.12, gain=1.0):
     2 = with vibrato, None = picked by velocity.
     Files <midi>_<layer>_<tag>.wav come from prep_bigband.py. Their names are the sounding pitch, so the octave
     detection of MultiSampler is undone here (it fails on low pizzicato)."""
+    folder = os.path.join(LIBS, "iowa_bigband", inst + "_wav")
+    if not glob.glob(os.path.join(folder, "*.wav")):
+        raise missing(folder, "If the Iowa recordings are there already, prepare them: "
+                              "python -m aicompose.prep_bigband")
     ms = MultiSampler(os.path.join("iowa_bigband", inst + "_wav"), r"^(?P<midi>\d+)_(?P<layer>\d)_",
                       attack=attack, release=release, gain=gain, max_shift=3,
                       note_fn=lambda m: (int(m.group("midi")), int(m.group("layer"))))
@@ -45,7 +50,7 @@ class PhilSax:
                 midi = NOTE[m.group(1)] + 12 * (int(m.group(2)) + 1)
                 self.pool.setdefault((m.group(3), m.group(4)), {})[midi] = f
         if not self.pool:
-            raise RuntimeError("no samples: " + self.ROOT)
+            raise missing(self.ROOT)
         self.lens = {k: v for k, v in self.LENS.items() if any(k == ln for ln, _ in self.pool)}
         self._on = {}
 

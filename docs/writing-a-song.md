@@ -1,6 +1,6 @@
 # Writing a song: full reference
 
-The [README](../README.md#writing-and-rendering-a-song) explains the four steps. This page lists everything you can use.
+The [README](../README.md#writing-a-song-by-hand) explains the steps. This page lists everything you can use.
 
 ## Song
 
@@ -107,6 +107,9 @@ sound.
 
 Pass a different `seed` to repeated sounds (the note index is handy), otherwise every hit is identical.
 
+One `play` call takes one sound per note. To layer two synthesizers, call `song.play` twice and add the results; inside one
+function their lengths differ and numpy stops with `operands could not be broadcast`.
+
 ## Mixing functions
 
 In `mix`: `pb(chain, x)` runs a list of [Pedalboard](https://spotify.github.io/pedalboard/) effects. `HighpassFilter`,
@@ -125,13 +128,14 @@ the file can control that instrument in sforzando.
 
 ## Speech
 
-Make the WAV first, for example `python -m music_engine.espeak hello "Hello Moon"`. Then load and place it:
+Make the WAV first, for example `python -m aicompose.espeak hello "Hello Moon"`. Then load and place it:
 
 ```python
 import os
-from music_engine.engines import load
-from music_engine.paths import VOICE
+from aicompose.engines import load
+from aicompose.paths import VOICE
 song.put(buf, song.start("drop"), load(os.path.join(VOICE, "hello.wav")))
 ```
 
-A spoken line that should end exactly on a drop starts earlier: `X.put(buf, song.sec(beat) - len(y) / 48000, y)`.
+A spoken line that should end exactly on a drop starts earlier: `X.put(buf, song.sec(beat) - len(y) / 48000, y)`. In a preview of
+another part, sounds placed with `X.put` can leak in at the start; `song.put` avoids that.

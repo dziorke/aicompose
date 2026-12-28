@@ -143,7 +143,7 @@ class Perc:
             if lay:
                 self.bank[p] = lay
         if not self.bank:
-            raise RuntimeError("no samples: " + PERC_DIR)
+            raise E.missing(PERC_DIR)
         self.k = 0
 
     def hit(self, pitch, vel, shift=0.0):

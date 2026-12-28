@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Prepares the Iowa MIS wind and bass recordings (Pitches 2012: one note per file, 44.1 kHz AIFF):
 
-    python -m music_engine.prep_bigband
+    python -m aicompose.prep_bigband
 
 Input:   libs/iowa_bigband/{trumpet,altosax,bass_pizz}/*.aif
 Output:  libs/iowa_bigband/<instrument>_wav/<midi>_<layer>_<tag>.wav   (layer 1 = no vibrato, 2 = vibrato)
@@ -43,6 +43,9 @@ def trim(x):
 
 
 def main():
+    if not glob.glob(os.path.join(ROOT, "*", "*.aif*")):
+        raise SystemExit(f"no recordings (*.aif) in the folders of {ROOT}; python -m aicompose.doctor shows where to "
+                         "get them")
     rep = []
     for inst, rx in (("trumpet", r"Trumpet\.(vib|novib)\.ff\.([A-G]b?\d)\."),
                      ("altosax", r"AltoSax\.(vib|NoVib)\.ff\.([A-G]b?\d)\."),

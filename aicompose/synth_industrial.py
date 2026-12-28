@@ -19,7 +19,7 @@ def metal(kind, vel=100, k=0, shift=0.0):
     (varies the layer), shift in semitones (varispeed)."""
     fs = sorted(glob.glob(os.path.join(PERC_DIR, METAL[kind] + "*.wav")))
     if not fs:
-        raise FileNotFoundError(f"no {kind} samples in {PERC_DIR}")
+        raise E.missing(os.path.join(PERC_DIR, METAL[kind] + "*.wav"))
     if kind == "anvil":
         # always the strongest layer with a normalised peak, otherwise the hits sound uneven; scale it by velocity
         x = E.load(fs[-1])

@@ -2,8 +2,8 @@
 """Neural Amp Modeler (NAM): loads older .nam files (v0.5) into the official `neural-amp-modeler` package, plus an
 independent numpy implementation that checks the order of the weights.
 
-Check one model:  python -m music_engine.nam_amp <file.nam>
-MUSIC_ENGINE_NAM_DEVICE = auto (default: CUDA if available), cpu or cuda.
+Check one model:  python -m aicompose.nam_amp <file.nam>
+AICOMPOSE_NAM_DEVICE = auto (default: CUDA if available), cpu or cuda.
 """
 import json
 import os
@@ -22,7 +22,7 @@ def load_nam_config(path):
 
 def device():
     import torch
-    want = os.environ.get("MUSIC_ENGINE_NAM_DEVICE", "auto").lower()
+    want = os.environ.get("AICOMPOSE_NAM_DEVICE", "auto").lower()
     if want == "cpu" or not torch.cuda.is_available():
         return "cpu"
     return "cuda"

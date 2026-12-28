@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Cuts the Iowa MIS violin recordings (several chromatic notes in one file) into single notes:
 
-    python -m music_engine.prep_violin
+    python -m aicompose.prep_violin
 
 Input:   libs/iowa_violin/*.aif
 Output:  libs/iowa_violin/notes/<midi>_<dynamics>_<string>_<articulation>.wav   (48 kHz)
@@ -70,7 +70,10 @@ def main():
     ok = bad = 0
     rep = []
     hop = 480
-    for f in sorted(glob.glob(os.path.join(SRC, "*.aif*"))):
+    files = sorted(glob.glob(os.path.join(SRC, "*.aif*")))
+    if not files:
+        raise SystemExit(f"no recordings (*.aif) in {SRC}; python -m aicompose.doctor shows where to get them")
+    for f in files:
         b = os.path.basename(f)
         m = re.match(r"Violin\.(arco|pizz)\.(pp|mf|ff)\.sul([GDAE])\.([A-G]b?\d)([A-G]b?\d)?\.", b)
         if not m:

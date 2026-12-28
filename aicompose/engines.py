@@ -11,7 +11,7 @@ import numpy as np
 import soundfile as sf
 from scipy.signal import butter, resample_poly, sosfilt
 
-from .paths import LIBS
+from .paths import LIBS, log, missing
 
 SR = 48000
 PC = {"c": 0, "c#": 1, "d": 2, "d#": 3, "e": 4, "f": 5, "f#": 6, "g": 7, "g#": 8, "a": 9, "a#": 10, "b": 11}
@@ -128,7 +128,7 @@ class GuitarEngine:
                 d[k].sort()
             idx[folder] = d
         if not idx["Sus_Down"]:
-            raise RuntimeError("no samples: " + self.ROOT)
+            raise missing(self.ROOT)
         return idx
 
     def pick_sample(self, folder, pitch):
@@ -279,7 +279,7 @@ class BassEngine:
                     d.setdefault(note_from_name(m.group(1)) - 12, []).append(f)
             self.idx[folder] = d
         if not self.idx["Sus_Down"]:
-            raise RuntimeError("no samples: " + self.ROOT)
+            raise missing(self.ROOT)
         self.last = {}
         self.alt = 0
 
@@ -347,7 +347,7 @@ class DrumEngine:
 
     def __init__(self, seed=5):
         if not os.path.isdir(self.ROOT):
-            raise RuntimeError("no samples: " + self.ROOT)
+            raise missing(self.ROOT)
         self.rng = random.Random(seed)
         self.pools = {}
         self.last = {}
@@ -374,6 +374,10 @@ class DrumEngine:
         out = {m: Buffer(total_s) for m in self.MICS}
         notes = sorted(notes, key=lambda x: x.t)
         hat_times = [tempo.sec(x.t) for x in notes if x.pitch in (42, 46)]
+        unknown = sorted({x.pitch for x in notes} - set(self.KEYMAP))
+        if unknown:
+            log(f"warning: the drum kit has no sound for the pitches {unknown}, these notes stay silent; "
+                f"it has {sorted(self.KEYMAP)}")
         for nt in notes:
             inst = self.KEYMAP.get(nt.pitch)
             if inst is None:
@@ -451,7 +455,7 @@ class MultiSampler:
                 midi, layer = note_from_name(m.group("note")), int(m.group("layer"))
             self.samples.append([midi, layer, f])
         if not self.samples:
-            raise RuntimeError("no samples: " + os.path.join(LIBS, folder))
+            raise missing(os.path.join(LIBS, folder))
         # detect the octave offset from a few samples
         offs = []
         for midi, layer, f in self.samples[:: max(1, len(self.samples) // 6)][:6]:
@@ -488,6 +492,8 @@ class MultiSampler:
 def piano_sampler():
     folder = os.path.join("VSCO-2-CE", "Keys", "Upright Piano")
     chart = {}
+    if not os.path.isfile(os.path.join(LIBS, folder, "MappingChart.txt")):
+        raise missing(os.path.join(LIBS, folder))
     with open(os.path.join(LIBS, folder, "MappingChart.txt")) as fh:
         for line in fh:
             m = re.match(r"(\d{3})=(\d+)", line.strip())
@@ -531,7 +537,7 @@ class Timpani:
         for f in glob.glob(os.path.join(root, "Rolls", "*.wav")):
             self.rolls.append((detect_f0(load(f)), f))
         if not self.hits:
-            raise RuntimeError("no samples: " + root)
+            raise missing(root)
         self.rng = random.Random(9)
 
     def render(self, notes, tempo, total_s, gain=1.0):

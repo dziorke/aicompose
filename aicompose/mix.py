@@ -10,6 +10,7 @@ from scipy.signal import butter, fftconvolve, sosfilt
 
 from . import nam_amp
 from .engines import LIBS, SR, load
+from .paths import missing
 
 NAM_DIR = os.path.join(LIBS, "NAM_models")
 IR_DIR = os.path.join(LIBS, "kalthallen", "KalthallenCabsIR", "Kalthallen IRs")
@@ -17,10 +18,10 @@ RHYTHM_AMP = "Helga B 6505+ Red ch - MXR Drive.nam"
 LEAD_AMP = "Helga B 5150 BlockLetter - Boosted.nam"
 _models = {}
 
-# Mix variants for comparison (MUSIC_ENGINE_MIX_VARIANT): "1" brighter (higher low-pass filters on guitars, reverb and
+# Mix variants for comparison (AICOMPOSE_MIX_VARIANT): "1" brighter (higher low-pass filters on guitars, reverb and
 # strings, master without a treble cut and with +2 dB from 9 kHz), "2" less squashed (master 3 dB quieter, lighter
 # bus compression, the limiter hardly works), "3" both (default), "0" the plain mix.
-VARIANT = os.environ.get("MUSIC_ENGINE_MIX_VARIANT", "3")
+VARIANT = os.environ.get("AICOMPOSE_MIX_VARIANT", "3")
 BRIGHT, DYNAMIC = VARIANT in ("1", "3"), VARIANT in ("2", "3")
 
 
@@ -44,6 +45,8 @@ def db(x):
 def amp(x, model, in_gain_db=0.0):
     """Neural amplifier; model = file name in NAM_models/."""
     if model not in _models:
+        if not os.path.isfile(os.path.join(NAM_DIR, model)):
+            raise missing(os.path.join(NAM_DIR, model), "This is a guitar amplifier model.")
         _models[model] = nam_amp.load_torch_model(os.path.join(NAM_DIR, model))
     return nam_amp.run_torch(_models[model], x * db(in_gain_db))
 
@@ -53,6 +56,8 @@ def cab(x, ir_names, mix=None):
     mix = mix or [1.0 / len(ir_names)] * len(ir_names)
     ir = None
     for name, w in zip(ir_names, mix):
+        if not os.path.isfile(os.path.join(IR_DIR, name)):
+            raise missing(os.path.join(IR_DIR, name), "This is a guitar cabinet response.")
         h = load(os.path.join(IR_DIR, name))
         h = h / (np.sqrt(np.sum(h ** 2)) + 1e-9)
         ir = h * w if ir is None else _padd(ir, h * w)

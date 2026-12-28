@@ -82,7 +82,7 @@ class Song:
         for nm, b, k in self.sections:
             if nm == name:
                 return b, k
-        raise KeyError(f"no section {name!r}")
+        raise ValueError(f"no section {name!r}; there are {[x[0] for x in self.sections]}")
 
     def start(self, name):
         """First beat of a section."""
@@ -109,6 +109,8 @@ class Song:
     def notes(self, track):
         """Notes of a track given by name, as a Track or as a list of notes."""
         if isinstance(track, str):
+            if track not in self.tracks:
+                raise ValueError(f"no track {track!r}; there are {list(self.tracks)}")
             track = self.tracks[track]
         return track.notes if isinstance(track, Track) else list(track)
 
@@ -143,8 +145,13 @@ class Song:
         """All at() levels are relative to this signal in this section (usually the drum bus)."""
         level = X.active_level(self.cut(x, section))
         if level < 1e-6:
-            raise EmptySectionError(f"the reference is silent in {section!r}")
+            raise EmptySectionError(f"the reference is silent in {section!r}; {self._plays_in(x)}")
         self.ref = level
+
+    def _plays_in(self, x):
+        """For error messages: the sections in which a signal is not silent."""
+        names = [nm for nm, _, _ in self.sections if X.active_level(self.cut(x, nm)) > 1e-6]
+        return f"it plays in {names}, name one of these" if names else "it is silent in the whole song, has it any notes?"
 
     def at(self, x, level_db, section):
         """Scales a signal so that its level in the section is level_db relative to the reference. Only the moments
@@ -154,7 +161,8 @@ class Song:
             raise RuntimeError("call set_reference() first")
         w = X.active_level(self.cut(x, section))
         if w < self.ref * 1e-3:
-            raise EmptySectionError(f"calibration in an empty section {section!r}: level {w:.2e}")
+            raise EmptySectionError(f"calibration in an empty section {section!r}: level {w:.2e}; "
+                                    f"{self._plays_in(x)}")
         return x * (self.ref / w) * X.db(level_db)
 
     def env(self, points, ramp=0.4):
@@ -171,7 +179,7 @@ class Song:
         stems = {k: X.balance_lr(v) for k, v in stems.items()}
         unknown = [k for k in (*lead, *duck) if k not in stems]
         if unknown:
-            raise KeyError(f"no such stems: {unknown}")
+            raise ValueError(f"no such stems: {unknown}; there are {list(stems)}")
         if lead:
             key = sum(stems[k] for k in lead)
             for k in duck:
@@ -179,7 +187,7 @@ class Song:
         mixbus = sum(stems.values())
         peak = float(np.max(np.abs(mixbus)))
         if peak < 1e-6:
-            raise ValueError("the mix is silent")
+            raise ValueError("the mix is silent: no stem contains any sound; check that the tracks have notes")
         norm = 0.5 / peak
         stems = {k: v * norm for k, v in stems.items()}
         mixbus = mixbus * norm
@@ -196,11 +204,13 @@ class Song:
 
     def export(self, master, stems, mp3=True):
         """Writes out/<name>.wav (24 bit) and .mp3, stems/<name>/*.flac, midi/<name>.mid and the data that
-        analyze.py reads (cache/). Files with the same name are overwritten."""
+        analyze.py reads (cache/). Files with the same name are overwritten, with a message."""
         sd = os.path.join(STEMS, self.name)
         for d in (OUT, MIDI, CACHE, sd):
             os.makedirs(d, exist_ok=True)
         wav = os.path.join(OUT, self.name + ".wav")
+        if os.path.exists(wav):
+            log(f"note: this replaces the earlier render of {self.name!r}; a new name keeps both versions")
         sf.write(wav, master.T, SR, subtype="PCM_24")
         if mp3:
             wav_to_mp3(wav)
@@ -210,9 +220,20 @@ class Song:
         np.savez(os.path.join(CACHE, self.name + "_stems.npz"), master=master, **stems)
         with open(os.path.join(CACHE, self.name + "_sections.json"), "w", encoding="utf-8") as fh:
             json.dump([(nm, *self.window(nm)) for nm, _, _ in self.sections], fh)
+        with open(os.path.join(CACHE, self.name + "_info.json"), "w", encoding="utf-8") as fh:
+            json.dump({"bars": [self.sec(self.beat(b)) for b in range(self.bars + 1)],
+                       "notes": {k: self._notes_per_section(t) for k, t in self.tracks.items()}}, fh)
         self.export_midi()
         log("saved", wav, f"{master.shape[1] / SR:.1f} s")
         return wav
+
+    def _notes_per_section(self, track):
+        out = {}
+        for nm, b, k in self.sections:
+            count = sum(self.beat(b) <= x.t < self.beat(b + k) for x in track.notes)
+            if count:
+                out[nm] = count
+        return out
 
     def export_midi(self, path=None):
         os.makedirs(MIDI, exist_ok=True)

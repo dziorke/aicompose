@@ -2,7 +2,7 @@
 """Spoken lines with Kokoro (Apache 2.0) -> voice/<name>.wav (48 kHz mono).
 
 Kokoro has many dependencies of its own, so install it in a separate environment (see the README) and run there:
-    python -m music_engine.voice <name> "<text>" [voice] [speed]
+    python -m aicompose.voice <name> "<text>" [voice] [speed]
 Songs only read the finished WAV files, so rendering does not need the speech synthesizer.
 """
 import os
@@ -25,7 +25,11 @@ def synth(pipe, voice, text, speed):
 
 
 def say(name, text, voice="am_adam", speed=1.0, lang="a"):
-    from kokoro import KPipeline
+    try:
+        from kokoro import KPipeline
+    except ImportError:
+        raise SystemExit("Kokoro is not installed in this Python environment (%s).\nInstall it in a separate one, see "
+                         "'Sound libraries' in the README, or use python -m aicompose.espeak" % sys.executable) from None
     y = synth(KPipeline(lang_code=lang), voice, text, speed)
     os.makedirs(VOICE, exist_ok=True)
     path = os.path.join(VOICE, name + ".wav")

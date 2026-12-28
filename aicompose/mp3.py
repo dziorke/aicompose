@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """MP3 files (320 kbps) from out/*.wav:
 
-    python -m music_engine.mp3 [name ...]      without names: every WAV that has no current MP3
+    python -m aicompose.mp3 [name ...]      without names: every WAV that has no current MP3
 """
 import glob
 import os

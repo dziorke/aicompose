@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Japanese spoken lines with VOICEVOX (a local HTTP engine) -> voice/<name>.wav (48 kHz mono).
 
-    python -m music_engine.voicevox --list                                  characters and style numbers
-    python -m music_engine.voicevox <name> <style> "<Japanese text>" [speed]
-    python -m music_engine.voicevox <name> <style> @<file.txt> [speed]      text from a UTF-8 file (some consoles
+    python -m aicompose.voicevox --list                                  characters and style numbers
+    python -m aicompose.voicevox <name> <style> "<Japanese text>" [speed]
+    python -m aicompose.voicevox <name> <style> @<file.txt> [speed]      text from a UTF-8 file (some consoles
                                                                             damage Japanese characters)
 
 "|" splits a line into parts that are synthesized separately; a number between them is a pause in seconds, for
 example "A|0.3|B" (VOICEVOX reads everything in one go otherwise). A part that ends with "^" is shouted (higher,
 stronger intonation, slower, louder).
 
-A running engine is used if there is one; otherwise this module starts and stops it. MUSIC_ENGINE_VOICEVOX = path to
+A running engine is used if there is one; otherwise this module starts and stops it. AICOMPOSE_VOICEVOX = path to
 the engine (default: <libs>/voicevox/windows-cpu/run.exe).
 Publishing requires the credit "VOICEVOX:<character>" and following the terms of that character.
 """
@@ -30,7 +30,7 @@ from scipy.signal import resample_poly
 
 from .paths import LIBS, VOICE
 
-ENGINE = os.environ.get("MUSIC_ENGINE_VOICEVOX", os.path.join(LIBS, "voicevox", "windows-cpu", "run.exe"))
+ENGINE = os.environ.get("AICOMPOSE_VOICEVOX", os.path.join(LIBS, "voicevox", "windows-cpu", "run.exe"))
 URL = "http://127.0.0.1:50021"
 
 
@@ -54,7 +54,7 @@ def engine():
         yield
         return
     if not os.path.isfile(ENGINE):
-        raise SystemExit("no VOICEVOX engine: %s (see MUSIC_ENGINE_VOICEVOX in the README)" % ENGINE)
+        raise SystemExit("no VOICEVOX engine: %s (see AICOMPOSE_VOICEVOX in the README)" % ENGINE)
     proc = subprocess.Popen([ENGINE, "--host", "127.0.0.1", "--port", "50021"], stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL)
     try:

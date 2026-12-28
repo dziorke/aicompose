@@ -18,7 +18,7 @@ def n(name):
     """'F#4' -> 66 (C4 = 60)."""
     m = re.fullmatch(r"([A-Ga-g][#bB]?)(-?\d)", name.strip())
     if not m:
-        raise ValueError(name)
+        raise ValueError(f"not a note name: {name!r}; write a letter, # or b, and an octave, like F#4 or Bb3")
     return PC[m.group(1).upper()] + 12 * (int(m.group(2)) + 1)
 
 
@@ -109,6 +109,9 @@ def melody(text, start, track, vel=100, art="sus", transpose=0):
     t = start
     for tok in text.split():
         parts = tok.split(":")
+        if not 2 <= len(parts) <= 3:
+            raise ValueError(f"cannot read {tok!r} in a melody; write NOTE:LENGTH or NOTE:LENGTH:ORNAMENTS, "
+                             "like E5:1 or E5:.5:v,a, and r:1 for a rest")
         p, d = parts[0], duration(parts[1])
         mods = parts[2].split(",") if len(parts) > 2 else []
         if p.lower() == "r":
@@ -141,6 +144,8 @@ def melody(text, start, track, vel=100, art="sus", transpose=0):
                 v = max(30, vel - 20)
             elif m in ("t", "t32"):
                 md["trem"] = 0.25 if m == "t" else 0.125
+            else:
+                raise ValueError(f"unknown ornament {m!r} in {tok!r}; there are v V b1 b2 b3 rb2 h p s so t t32 a q x")
         if "trem" in md:
             step = md.pop("trem")
             k = 0
@@ -173,13 +178,17 @@ def power(root, kind="5"):
         return [root, root + 7, root + 12, root + 16]
     if kind == "add9":
         return [root, root + 7, root + 14]
-    raise ValueError(kind)
+    raise ValueError(f"unknown chord kind {kind!r}; there are 5 5l 1 m M add9")
 
 
 def grid(pattern, start, track, chords=(), pedal=None, line=(), step=0.25, vel=108, pm_vel=100,
          pm_kind="5l", chord_kind="5"):
     """Adds a riff to the track; returns the beat where it ends."""
     toks = pattern.split()
+    for need, given, name_ in (("X", chords, "chords=[...]"), ("om", line, "line=[...]"),
+                               ("xd", pedal is not None, "pedal=")):
+        if not given and any(t in need for t in toks):
+            raise ValueError(f"a riff with {' or '.join(need)} needs {name_}")
     ci, li = 0, 0
     events = []  # (t, steps, type, payload)
     for i, tok in enumerate(toks):
@@ -202,7 +211,7 @@ def grid(pattern, start, track, chords=(), pedal=None, line=(), step=0.25, vel=1
         elif tok == "d":
             events.append([start + i * step, 1, "d", pedal])
         else:
-            raise ValueError(tok)
+            raise ValueError(f"unknown riff token {tok!r}; there are X x o m d - . separated by spaces")
     for t, steps, typ, pay in events:
         if typ == "rest":
             continue

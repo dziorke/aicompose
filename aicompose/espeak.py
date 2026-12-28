@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Robotic spoken lines with eSpeak NG (GPL-3, a separate program) -> voice/<name>.wav (48 kHz mono).
 
-    python -m music_engine.espeak <name> "<text>" [voice] [words per minute] [pitch 0-99]
+    python -m aicompose.espeak <name> "<text>" [voice] [words per minute] [pitch 0-99]
 
-The program is looked up on PATH, then in the default Windows folder; MUSIC_ENGINE_ESPEAK = another path.
+The program is looked up on PATH, then in the default Windows folder; AICOMPOSE_ESPEAK = another path.
 """
 import os
 import shutil
@@ -17,13 +17,13 @@ from scipy.signal import resample_poly
 
 from .paths import VOICE
 
-EXE = (os.environ.get("MUSIC_ENGINE_ESPEAK") or shutil.which("espeak-ng") or
+EXE = (os.environ.get("AICOMPOSE_ESPEAK") or shutil.which("espeak-ng") or
        os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "eSpeak NG", "espeak-ng.exe"))
 
 
 def say(name, text, voice="en-us", speed=135, pitch=30):
     if not shutil.which(EXE):
-        raise SystemExit("no eSpeak NG: %s (see MUSIC_ENGINE_ESPEAK in the README)" % EXE)
+        raise SystemExit("no eSpeak NG: %s (see AICOMPOSE_ESPEAK in the README)" % EXE)
     with tempfile.TemporaryDirectory() as d:
         tmp = os.path.join(d, "line.wav")
         subprocess.run([EXE, "-v", voice, "-s", str(speed), "-p", str(pitch), "-w", tmp, text], check=True)
