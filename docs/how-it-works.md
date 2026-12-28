@@ -1,6 +1,6 @@
 # How it works
 
-AICompose by Filip, GPL-3.0-or-later. Everything runs offline at 48 kHz in 32-bit floating point.
+AICompose is free software (GPL-3.0-or-later). Everything runs offline at 48 kHz in 32-bit floating point.
 
 ## Modules
 

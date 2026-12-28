@@ -1,6 +1,6 @@
 # Mixing lessons
 
-By Filip. What listening and measuring taught during the work on an album made with this engine. These are habits, not
+What listening and measuring taught me while I made an album with this engine. These are habits, not
 laws.
 
 ## Levels

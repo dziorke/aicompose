@@ -22,8 +22,8 @@ An example of how it goes:
 > **Agent:** That is the start of the drop; the lead was 3 dB above the drums there. I lowered it by 4 dB. The new version is
 > `out/night_drive_v2.mp3`, version 1 is still there.
 
-The agent cannot hear. It works with measurements and your ears decide, so expect a few rounds. An album was made this way:
-Claude wrote the code, Filip listened and directed ([how it was made](#how-it-was-made)).
+The agent cannot hear. It works with measurements and your ears decide, so expect a few rounds. I made an album this way:
+Claude wrote the code, I listened and directed ([how it was made](#how-it-was-made)).
 
 - [Start with an agent](#start-with-an-agent)
 - [Compared with prompt-to-audio generators](#compared-with-prompt-to-audio-generators)
@@ -381,7 +381,7 @@ Built on [NumPy](https://numpy.org), [SciPy](https://scipy.org), [soundfile](htt
 
 ## How it was made
 
-The engine grew out of the work on an album of coded music. The songs and the code were written with Claude, an AI model by
-Anthropic, under the direction of Filip. The commands `doctor` and `preview` came after the album. Filip chose the music, listened to every version and judged it by ear; the AI cannot hear,
-so it worked with measurements and with these notes. What the listening taught us is collected in the
-[mixing lessons](docs/mixing-lessons.md).
+AICompose grew out of my work on an album of coded music. I made it with Claude, an AI model by Anthropic. Claude wrote
+the code, including the songs. I chose the music, directed the work, listened to every version and judged it by ear. Claude
+cannot hear, so it worked with measurements and with my feedback. The commands `doctor` and `preview` came after the album.
+What the listening taught me is collected in the [mixing lessons](docs/mixing-lessons.md).
