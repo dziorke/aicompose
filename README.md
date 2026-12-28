@@ -2,6 +2,9 @@
 
 *Your AI agent writes, plays and mixes the song. You decide how it sounds.*
 
+**[Listen to six songs in six styles](https://dziorke.github.io/aicompose/)**: house, synthwave into metal, jazz, game music,
+classical and bass-heavy house.
+
 Say the name out loud: "AI compose" and "I compose" sound almost the same, and that is how this music tool works.
 
 **Make your coding agent write songs for you.** You say what you want to hear. Your agent (Claude Code, Codex, Cursor or
